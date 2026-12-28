@@ -174,7 +174,7 @@ class Controller {
     lastTaken_ = now;
     return true;
   }
-  // {"busy":..,"devices":[{uid, maker, model, label, footprint, addr, mode, modes:[{footprint,name}], identify, err}]}
+  // {"busy":..,"devices":[{uid, maker, model, modelId, label, footprint, addr, mode, modes:[{footprint,name}], identify, err}]}
   void json(JsonDocument &d) const;
   // Its devices added to [a], each with "univ" (0: left out), but not those [skip] says.
   void list(JsonArray a, int univ = 0, const std::function<bool(const Device &)> &skip = nullptr) const;

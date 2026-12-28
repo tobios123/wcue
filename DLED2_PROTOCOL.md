@@ -117,7 +117,7 @@ that part of the state; `"v":null` means it was removed.
 
 | Path | What |
 |---|---|
-| `box` | name, IP settings, firmware, board, clock |
+| `box` | name, IP settings, firmware, board, clock; `rdmLinks`: which library type an RDM model is (5, RDM) |
 | `outputs/<u>` | universe u: XLR on/off, Art-Net on/off + universe, sACN on/off + universe |
 | `library/<id>` | a fixture type from GDTF: maker, model, modes (`name`, `channels`, `attrs` in channel order, `cells`, `sets`: named slots per attribute with `v` and a colour `rgb` on colour wheels, `defaults`: levels that don't start at 0). The **app** reads the `.gdtf` file and sends this summary with `set` (the box doesn't unpack zips); the file itself can follow over HTTP for other clients. A type from the open library (`source` `qlcplus` / `ofl`, `dled_app/assets/library/OPEN_LIBRARY.md`) also has `ranges`: each channel's DMX ranges once, a list of `[from, to, name, {k, rgb, gobo}]` (0-255 of the coarse byte; `k` the kind: `open`, `closed`, `strobe`, `pulse`, `random`, `slot`, `rotate`, `shake`, `reset`, `sound`, `none` ...; `rgb` a colour slot's colour, `gobo` its picture's name), and each mode's `ranges` gives the index into it per channel (`null`: none); it has no `sets`, they are read from the ranges (the named ranges of a slot attribute, not `none`, on a colour or gobo wheel only `slot` / `open` / no kind, the first of a name at its `from`; `gdtf.dart` `withSlots`, the engine the same). `kind` (Moving Head, Par ...) and `phys` (`pan`, `tilt` in degrees, `beam` [min, max] degrees, `power` W, `weight` kg, `size` [w, h, d] mm, `bulb`, `lumens`, `kelvin`) |
 | `fixtures/<slot>` | patch: label, type id, mode, universe, address, flags (invert / swap / virtual dimmer), `whiteMode` (`accurate` / `brighter` / `none`), `amberMix`; a matrix tile has `type` `matrix`, `matrix` and `seg` instead of an address (PATCH AS) |
@@ -400,7 +400,8 @@ the lines that answer RDM, reads what they are, makes one flash and sets its
 DMX address and mode (`firmware/dled_box/lib/rdm`). The S3 needs the RS-485
 drivers' RO wired to GPIO18 and GPIO40 (DLED2_S3_PINS.md); the WT32 has no RDM.
 The PC box simulates fixtures with `--sim-rdm N`, on a second output with
-`--sim-rdm2 N`.
+`--sim-rdm2 N`; `--sim-rdm-real N`: named as real ones (their model ids are
+made up), to try the link to the library.
 
 | Command | What it does |
 |---|---|
@@ -421,7 +422,7 @@ turns); every client hears the list as it changes (while
 busy at most twice a second):
 
 ```json
-{"t":"rdm","busy":false,"devices":[{"uid":"7ff2:00201f19","univ":1,"maker":"Sim Movers","model":"Spot 60",
+{"t":"rdm","busy":false,"devices":[{"uid":"7ff2:00201f19","univ":1,"maker":"Sim Movers","model":"Spot 60","modelId":4660,
  "label":"","footprint":11,"addr":1,"mode":1,"modes":[{"footprint":11,"name":"11 ch basic"},
  {"footprint":16,"name":"16 ch extended"}],"identify":true,"err":"no answer"}]}
 ```
@@ -444,6 +445,24 @@ command it did not take (`no answer`, `refused`). A patched fixture keeps
 the RDM fixture it was given to in `fixtures/<slot>` `rdm` (its uid, set by
 the app's PATCH > RDM), so the app can tell later whether that unit still
 has the patch's address and mode.
+
+**Which library type it is.** The box only tells what the fixture says; the
+app finds its type (`dled_app/lib/proto/rdm_link.dart`), in this order:
+
+1. What was chosen before, kept on the box for every show and app:
+   `box` `rdmLinks` `{"02e2:0007":{"maker":"CLF","type":"clf--yara",
+   "modes":{"4":"11 ch"}}}`. The key is the uid's maker id and `modelId`
+   (4 hex digits each), `modes` the RDM mode -> the type's mode name. `set
+   box` replaces the whole `rdmLinks`.
+2. The names it tells: the maker by its ESTA id or name without company
+   words ("CLF Lighting BV" is CLF), the model by the same letters and
+   digits ("RUSH MH 6 Wash" is Rush MH6 Wash; "Yara XS" is not Yara).
+3. Neither: the user picks it in PERSONALITY's library.
+
+The mode is the type's one with the same channel count; where either side
+has several with that count (HSV / HSI), their names must agree, else the
+user picks. Nothing is patched by itself: the user taps an empty tile and
+says Ok (once per model and mode on a visit).
 
 ## 6. Subscriptions
 

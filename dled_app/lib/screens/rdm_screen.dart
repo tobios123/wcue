@@ -3,7 +3,11 @@
 // Tap a fixture (it flashes), then the tile where it hangs: the box gives it
 // that tile's address and the mode with the tile's channel count, and the
 // tile keeps the fixture (fixtures/<slot> rdm = its uid). WALK: the next
-// unlinked fixture of the same model flashes after each tile. APPLY PATCH
+// unlinked fixture of the same model flashes after each tile. An empty tile
+// is patched from the fixture library: the type and mode this fixture is
+// (rdm_link.dart: by what was chosen before, else by its names), asked once
+// per model and mode; not known: PERSONALITY's library to pick it, and the
+// box remembers the choice (box rdmLinks). APPLY PATCH
 // sends every linked fixture that differs its tile's address and mode.
 // ADDRESS / MODE by hand for the chosen one. No pop-ups: problems show in
 // the note line.
@@ -15,8 +19,11 @@ import 'package:dled_ui/fixture_grid.dart';
 import 'package:flutter/material.dart';
 
 import '../proto/box_client.dart';
+import '../proto/box_library.dart';
+import '../proto/rdm_link.dart';
 import '../proto/show_view.dart';
 import 'page_buttons.dart';
+import 'patch_screen.dart' show LibraryDialog;
 
 /// One fixture on the line, as the box tells it.
 class RdmDevice {
@@ -40,19 +47,12 @@ class RdmDevice {
       ];
   String get title => [maker, model].where((s) => s.isNotEmpty).join(' ');
   String get kind => '$maker\t$model'; // fixtures of the same model
+  /// What the box remembers this model by; null: a box that doesn't tell it.
+  String? get key => rdmKey(uid, (raw['modelId'] as num?)?.toInt());
   String get modeName {
     final ms = modes;
     final n = mode >= 1 && mode <= ms.length ? ms[mode - 1].$2 : '';
     return n.isNotEmpty ? n : '$footprint ch';
-  }
-
-  /// The mode (1-based) with [channels] channels, if it has one.
-  int? modeWith(int channels) {
-    final ms = modes;
-    for (var i = 0; i < ms.length; i++) {
-      if (ms[i].$1 == channels) return i + 1;
-    }
-    return null;
   }
 
   /// Its settings were asked for ({"do":"read"}); [params] what came so far.
@@ -98,6 +98,10 @@ class RdmParam {
 // how a fixture stands to the patch
 const _green = Color(0xFF6FD46F), _amber = Color(0xFFE7B94A), _red = Color(0xFFFF5050), _grey = Color(0x80FFFFFF);
 
+/// The library type a fixture is, and the mode for the RDM mode it is in now
+/// ([mode] null: the user has to say).
+typedef _Match = ({String maker, String id, String model, (int, String)? mode});
+
 class RdmScreen extends StatefulWidget {
   final BoxClient client;
   const RdmScreen({super.key, required this.client});
@@ -119,9 +123,17 @@ class _RdmScreenState extends State<RdmScreen> {
   final Set<String> _asked = {}; // fixtures whose settings were read on this visit
   final Map<int, TextEditingController> _fields = {}; // a number / text setting being typed, by pid
 
+  // the fixture library, to tell which type a fixture is
+  late final BoxLibrary _lib = BoxLibrary(c);
+  final Map<String, (String, String, String)?> _named = {}; // kind -> (maker, id, model) by its names
+  final Set<String> _asking = {}; // what was asked of the box's library (once, until FIND)
+  final Set<String> _agreed = {}; // kind + mode: the user said Ok to its type on this visit
+
   @override
   void initState() {
     super.initState();
+    _lib.addListener(_onLib);
+    _lib.loadMakers();
     c.rdmCommand({'do': 'get'}).then((r) {
       if (!mounted) return;
       if (!r.ok) return _fail(_problem(r.code));
@@ -135,6 +147,8 @@ class _RdmScreenState extends State<RdmScreen> {
     for (final d in _devices) {
       if (d.identify) c.rdmCommand({'do': 'identify', 'uid': d.uid, 'on': false});
     }
+    _lib.removeListener(_onLib);
+    _lib.dispose();
     _addr.dispose();
     for (final f in _fields.values) {
       f.dispose();
@@ -169,6 +183,57 @@ class _RdmScreenState extends State<RdmScreen> {
         for (final f in patch.values)
           if ('${f.raw['rdm'] ?? ''}'.isNotEmpty) '${f.raw['rdm']}': f.boxSlot
       };
+
+  void _onLib() {
+    _named.clear(); // worked out again from what the library has now
+    if (mounted) setState(() {});
+  }
+
+  RdmLink? _kept(RdmDevice d) => d.key == null ? null : RdmLink.of(c.state.obj('box/rdmLinks')[d.key]);
+
+  /// Asks the box's library for something, once.
+  void _ask(String what, void Function() ask) {
+    if (_asking.add(what)) Future.microtask(() => mounted ? ask() : null);
+  }
+
+  /// The library's type for [d]: the one chosen before, else the one with
+  /// its names; null: not known (yet: the library may still be read).
+  _Match? _match(RdmDevice d) {
+    final kept = _kept(d);
+    (String, String, String)? t;
+    if (kept != null) {
+      final type = _lib.type(kept.type);
+      if (type == null) _ask('type ${kept.type}', () => _lib.loadType(kept.maker, kept.type));
+      if (type != null) t = (kept.maker, kept.type, '${type['model'] ?? kept.type}');
+    }
+    t ??= _named.putIfAbsent(d.kind, () => _byName(d));
+    if (t == null) return null;
+    final (maker, id, model) = t;
+    final type = _lib.type(id);
+    if (type == null) _ask('type $id', () => _lib.loadType(maker, id));
+    final link = kept?.type == id ? kept : null;
+    return (maker: maker, id: id, model: model, mode: libraryMode(type, d.modes, d.mode, d.footprint, link));
+  }
+
+  (String, String, String)? _byName(RdmDevice d) {
+    if (d.model.isEmpty) return null;
+    for (final maker in rdmMakers(d.uid, d.maker, _lib.makers())) {
+      _ask('models $maker', () => _lib.loadModels(maker));
+      for (final m in _lib.models(maker)) {
+        if (rdmSameModel(d.model, d.maker, maker, m.model)) return (maker, m.id, m.model);
+      }
+    }
+    return null;
+  }
+
+  static String _modeText((int, String) m) => m.$2.contains('${m.$1}') ? m.$2 : '${m.$2} (${m.$1} ch)';
+
+  /// "CLF Yara, 11 ch": what [d] is in the library, '' when not known.
+  String _libText(RdmDevice d) {
+    final m = _match(d);
+    if (m == null) return '';
+    return '${m.maker} ${m.model}${m.mode == null ? '' : ', ${_modeText(m.mode!)}'}';
+  }
 
   String _problem(String code) => switch (code) {
         'pin' => 'Unlock with the PIN first (OPTIONS).',
@@ -231,11 +296,105 @@ class _RdmScreenState extends State<RdmScreen> {
     if (f.universe != d.univ) {
       return (null, 'Tile ${f.boxSlot} is on DMX ${f.universe}, this fixture hangs on DMX ${d.univ}.');
     }
-    final m = d.footprint == f.channels ? null : d.modeWith(f.channels);
+    final m = _modeFor(d, f);
     if (d.footprint != f.channels && m == null) {
       return (null, '${d.model.isNotEmpty ? d.model : d.uid} has no mode with ${f.channels} ch (tile ${f.boxSlot}).');
     }
-    return ({'do': 'set', 'uid': d.uid, 'addr': f.address, 'mode': ?m}, '');
+    return ({'do': 'set', 'uid': d.uid, 'addr': f.address, 'mode': ?(m == d.mode ? null : m)}, '');
+  }
+
+  /// [d]'s mode for tile [f] (two with the same channel count: by their names).
+  int? _modeFor(RdmDevice d, BoxFixture f) {
+    final kept = _kept(d);
+    return rdmModeFor(typeModes(f.type), f.channels, f.mode, d.modes, d.mode, kept?.type == f.raw['type'] ? kept : null);
+  }
+
+  /// An empty tile tapped: it becomes the chosen fixture's, with the type and
+  /// mode it is in the library. Asked first (once per model and mode).
+  Future<void> _patchNew(RdmDevice d, int slot) async {
+    if (d.missing) return _fail('It did not answer the last FIND.');
+    final m = _match(d);
+    if (m?.mode == null) return _pick(d, slot, m);
+    final mode = m!.mode!;
+    if (_agreed.contains('${d.kind}\t${d.mode}')) return _patchAs(d, slot, m.maker, m.id, mode.$2, mode.$1);
+    final addr = _newAddress(d, mode.$1);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => DialogPanel(
+        title: 'PATCH',
+        child: SizedBox(
+          width: 340,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Tile $slot becomes', style: dialogText),
+            const SizedBox(height: 6),
+            Text('${m.maker} ${m.model}', style: dialogText.copyWith(color: const Color(0xFF29B6F6), fontSize: 18)),
+            Text('${_modeText(mode)}${addr == null ? '' : ', address ${d.univ}-$addr'}', style: dialogText),
+            const SizedBox(height: 8),
+            Text('The fixture says: ${d.title}, ${d.modeName}', style: dialogText.copyWith(fontSize: 12)),
+            const SizedBox(height: 16),
+            Row(children: [
+              DialogButton('Other type', width: 110, onTap: () {
+                Navigator.pop(ctx);
+                _pick(d, slot, m);
+              }),
+              const Spacer(),
+              DialogButton('Ok', width: 80, onTap: () {
+                Navigator.pop(ctx);
+                _patchAs(d, slot, m.maker, m.id, mode.$2, mode.$1);
+              }),
+              const SizedBox(width: 8),
+              DialogButton('Cancel', width: 80, onTap: () => Navigator.pop(ctx)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// The user picks the type and mode, opened at what is known.
+  void _pick(RdmDevice d, int slot, _Match? m) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => LibraryDialog(
+        client: c,
+        maker: m?.maker ?? rdmMakers(d.uid, d.maker, _lib.makers()).firstOrNull,
+        type: m?.id,
+        onOk: (maker, type, mode, channels) => _patchAs(d, slot, maker, type, mode, channels),
+      ),
+    );
+  }
+
+  /// The address it has now when that is free in the patch, else the next free one.
+  int? _newAddress(RdmDevice d, int channels) =>
+      c.state.findFree(d.univ, channels, from: d.addr) ?? c.state.findFree(d.univ, channels);
+
+  Future<void> _patchAs(RdmDevice d, int slot, String maker, String type, String mode, int channels) async {
+    final typeOf = await _lib.loadType(maker, type);
+    if (!mounted) return;
+    final kept = _kept(d);
+    final link = kept?.type == type ? kept : null;
+    // the mode it is in now stays when it has the channel count: that is the one the user saw
+    final rdm = d.footprint == channels && libraryMode(typeOf, d.modes, d.mode, d.footprint, link)?.$2 == mode
+        ? d.mode
+        : rdmModeFor(typeModes(typeOf), channels, mode, d.modes, d.mode, link);
+    if (rdm == null && d.footprint != channels) {
+      return _fail('${d.model.isNotEmpty ? d.model : d.uid} has no mode with $channels ch: nothing patched.');
+    }
+    final addr = _newAddress(d, channels);
+    if (addr == null) return _fail('DMX ${d.univ} has no room for $channels ch: nothing patched.');
+    final err = await _lib.intoShow(maker, type);
+    if (!mounted) return;
+    if (err.isNotEmpty) return _fail('Not patched: $err');
+    final patched = await _give(d, slot, {'type': type, 'mode': mode, 'univ': d.univ, 'addr': addr},
+        {'do': 'set', 'uid': d.uid, 'addr': addr, 'mode': ?(rdm == d.mode ? null : rdm)});
+    if (!patched || !mounted) return;
+    _agreed.add('${d.kind}\t${rdm ?? d.mode}');
+    final key = d.key;
+    if (key == null) return;
+    // the box remembers it, for every app and show (an older box says no: fine)
+    final was = c.state.obj('box/rdmLinks');
+    final now = RdmLink.learned(_kept(d), maker, type, rdm ?? d.mode, mode);
+    if ('${was[key]}' != '$now') c.set('box', {'rdmLinks': {...was, key: now}});
   }
 
   /// A tile tapped: the chosen fixture becomes that tile's.
@@ -243,26 +402,35 @@ class _RdmScreenState extends State<RdmScreen> {
     final d = _find(_sel);
     if (d == null) return _fail('Tap a fixture in the list first, then its tile.');
     final f = _patch[slot];
-    if (f == null) return _fail('Tile $slot is empty: patch it in PATCH first.');
+    if (f == null) return _patchNew(d, slot);
     final (set, why) = _setFor(d, f);
     if (set == null) return _fail(why);
+    await _give(d, slot, const {}, set);
+  }
+
+  /// Tile [slot] keeps [d] (and gets [patch]), [d] gets [set]'s address and
+  /// mode; then WALK. False when the box said no to the tile.
+  Future<bool> _give(RdmDevice d, int slot, Map<String, dynamic> patch, Map<String, dynamic> set) async {
     final links = _links(_patch);
     // the tile keeps this fixture (and no other tile does)
     final old = links[d.uid];
     if (old != null && old != slot) c.set('fixtures/$old', {'rdm': ''});
-    final r = await c.set('fixtures/$slot', {'rdm': d.uid});
-    if (!mounted) return;
-    if (!r.ok) return _fail(_problem(r.code));
-    if (d.addr != f.address || set.containsKey('mode')) {
-      if (!await _do(set)) return;
+    final r = await c.set('fixtures/$slot', {...patch, 'rdm': d.uid});
+    if (!mounted) return r.ok;
+    if (!r.ok) {
+      _fail(_problem(r.code));
+      return false;
     }
-    if (!mounted || !_walk) return;
+    if (d.addr != set['addr'] || set.containsKey('mode')) {
+      if (!await _do(set)) return true;
+    }
+    if (!mounted || !_walk) return true;
     // WALK: the next fixture of this model without a tile
     final linked = {...links.keys, d.uid};
     final next = _devices.where((x) => x.kind == d.kind && !x.missing && !linked.contains(x.uid)).firstOrNull;
     if (next == null) {
       await _do({'do': 'identify', 'uid': d.uid, 'on': false}); // (its reply clears the note: first)
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         _sel = null;
         _note = 'Every ${d.model.isNotEmpty ? d.model : 'fixture of that model'} has a tile.';
@@ -271,6 +439,7 @@ class _RdmScreenState extends State<RdmScreen> {
     } else {
       _choose(next);
     }
+    return true;
   }
 
   /// APPLY PATCH: every linked fixture that differs gets its tile's address and mode.
@@ -311,6 +480,8 @@ class _RdmScreenState extends State<RdmScreen> {
       if (f.universe != d.univ) return ('$slot: on DMX ${f.universe}', _amber);
       if (d.addr != f.address) return ('$slot: PATCH ${f.address}', _amber);
       if (d.footprint != f.channels) return ('$slot: PATCH ${f.channels} ch', _amber);
+      final m = _modeFor(d, f);
+      if (m != null && m != d.mode) return ('$slot: PATCH ${f.mode}', _amber);
       return ('$slot ✓', _green);
     }
     // not linked: does it overlap the patch or another fixture on the line?
@@ -357,6 +528,7 @@ class _RdmScreenState extends State<RdmScreen> {
                   d: d,
                   univ: two,
                   chosen: d.uid == _sel,
+                  lib: _libText(d),
                   state: _state(d, patch, links, devices),
                   onTap: () => _choose(d)),
           ]);
@@ -413,7 +585,10 @@ class _RdmScreenState extends State<RdmScreen> {
                     const Text('RDM', style: appHeader),
                     Text(status, style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 12)),
                     AppButtonGroup(children: [
-                      AppButton('FIND', width: 64, height: 30, onTap: _busy ? null : () => _do({'do': 'find'})),
+                      AppButton('FIND', width: 64, height: 30, onTap: _busy ? null : () {
+                        _asking.clear();
+                        _do({'do': 'find'});
+                      }),
                       AppButton('FORGET MISSING',
                           width: 124, height: 30, onTap: missing == 0 ? null : () => _do({'do': 'forget'})),
                       AppButton('APPLY PATCH', width: 104, height: 30, onTap: links.isEmpty ? null : _apply),
@@ -561,7 +736,9 @@ class _RdmScreenState extends State<RdmScreen> {
         ? 'missing: it did not answer the last FIND'
         : slot != null
             ? 'tile $slot "${patch[slot]?.label ?? ''}" - tap another tile to move it'
-            : 'tap its tile in the grid';
+            : _match(d)?.mode != null
+                ? 'tap its tile, or an empty one to patch it as ${_libText(d)}'
+                : 'tap its tile, or an empty one to pick its type from the library';
     return Container(
       width: double.infinity,
       color: const Color(0xFF1C1C1E),
@@ -619,9 +796,10 @@ class _Row extends StatelessWidget {
   final RdmDevice d;
   final bool univ; // the address with its universe (2-17)
   final bool chosen;
+  final String lib; // what it is in the library ('': not known)
   final (String, Color) state;
   final VoidCallback onTap;
-  const _Row({required this.d, required this.univ, required this.chosen, required this.state, required this.onTap});
+  const _Row({required this.d, required this.univ, required this.chosen, required this.lib, required this.state, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -646,6 +824,8 @@ class _Row extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(d.title.isNotEmpty ? d.title : d.uid, style: text, overflow: TextOverflow.ellipsis),
             Text('${d.modeName}${d.label.isNotEmpty ? ' - ${d.label}' : ''}', style: _dim, overflow: TextOverflow.ellipsis),
+            Text(lib.isEmpty ? 'not in the library by this name' : 'library: $lib',
+                style: lib.isEmpty ? _dim : _dim.copyWith(color: const Color(0xB38FCBFF)), overflow: TextOverflow.ellipsis),
           ])),
           SizedBox(width: 60, child: Text(d.addr > 0 ? '${univ ? '${d.univ}-' : ''}${d.addr}' : '-', style: text)),
           SizedBox(width: 110, child: Text(state.$1, style: TextStyle(color: state.$2, fontSize: 12))),

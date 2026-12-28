@@ -52,6 +52,31 @@ void test_good() {
   TEST_ASSERT_EQUAL_STRING("www-bbbbbbbbbbbbbbbb", r.www[0].name.c_str());
 }
 
+static std::string packed(const std::string &fwAt, const std::string &wwwAt, const char *file = "wcue-box.bin") {
+  return std::string("{\"product\":\"") + kProduct +
+         "\",\"board\":\"esp32-s3-eth\",\"channel\":\"stable\",\"version\":\"2.1.7\",\"pack\":{\"file\":\"" + file +
+         "\",\"size\":1010},\"fw\":{" + fwAt + "\"size\":1000,\"sha256\":\"" + A + "\"},\"www\":[{" + wwwAt +
+         "\"path\":\"/index.html\",\"size\":10,\"sha256\":\"" + B + "\"}]}";
+}
+
+void test_packed() {
+  Release r;
+  TEST_ASSERT_EQUAL_STRING("", read(packed("\"at\":0,", "\"at\":1000,"), r).c_str());
+  TEST_ASSERT_TRUE(r.fw.packed && r.www[0].packed);
+  TEST_ASSERT_EQUAL_STRING("wcue-box.bin", r.fw.name.c_str());
+  TEST_ASSERT_EQUAL_STRING("wcue-box.bin", r.www[0].name.c_str());
+  TEST_ASSERT_EQUAL(0, r.fw.at);
+  TEST_ASSERT_EQUAL(1000, r.www[0].at);
+  // past the end, no place, not a number
+  for (const char *at : {"\"at\":1001,", "\"at\":4294967295,", "", "\"at\":-1,", "\"at\":\"0\","}) {
+    TEST_ASSERT_EQUAL_STRING("pack", read(packed("\"at\":0,", at), r).c_str());
+    TEST_ASSERT_EQUAL_STRING("pack", read(packed(at, "\"at\":1000,"), r).c_str());
+  }
+  TEST_ASSERT_EQUAL_STRING("pack", read(packed("\"at\":0,", "\"at\":1000,", "a/b"), r).c_str());
+  read(body(), r);
+  TEST_ASSERT_FALSE(r.fw.packed || r.www[0].packed);
+}
+
 void test_signature_first() {
   Release r;
   TEST_ASSERT_EQUAL_STRING("signature", read(body(), r, "a2V6").c_str());
@@ -115,6 +140,7 @@ int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_versions);
   RUN_TEST(test_good);
+  RUN_TEST(test_packed);
   RUN_TEST(test_signature_first);
   RUN_TEST(test_wrong_content);
   RUN_TEST(test_wanted);

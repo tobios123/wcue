@@ -78,7 +78,10 @@ class RdmBox implements BoxLink {
       }
       ctl.add(jsonEncode({'t': 'rdm', 'id': m['id'], 'busy': false, 'devices': devices}));
     }
-    if (m['t'] == 'set') {
+    if (m['t'] == 'set' && !'${m['path']}'.startsWith('fixtures/')) {
+      ctl.add(jsonEncode({'t': 'ok', 'id': m['id']}));
+      ctl.add(jsonEncode({'t': 'changed', 'rev': ++rev, 'path': m['path'], 'v': m['v']}));
+    } else if (m['t'] == 'set') {
       final path = '${m['path']}';
       final slot = path.split('/')[1];
       final f = {...(fixtures[slot] as Map<String, dynamic>? ?? {}), ...(m['v'] as Map<String, dynamic>)};
@@ -96,9 +99,10 @@ class RdmBox implements BoxLink {
 }
 
 Map<String, dynamic> dev(String uid, String model, int addr, int mode, List<(int, String)> modes,
-        {bool missing = false}) =>
+        {bool missing = false, int? modelId}) =>
     {
       'uid': uid,
+      'modelId': ?modelId,
       'maker': 'Sim',
       'model': model,
       'footprint': modes[mode - 1].$1,
@@ -156,6 +160,15 @@ Future<(BoxClient, RdmBox)> open(WidgetTester t, List<Map<String, dynamic>> devi
               {'name': '${n}ch', 'channels': n}
             ]
           },
+        'clf--yara': {
+          'maker': 'CLF',
+          'model': 'Yara',
+          'modes': [
+            {'name': 'HSV', 'channels': 3},
+            {'name': 'HSI', 'channels': 3},
+            {'name': '11 ch', 'channels': 11},
+          ]
+        },
       },
       'fixtures': box.fixtures,
       'live': {},
@@ -234,13 +247,111 @@ void main() {
     await t.tap(find.text('Sim Spot 60').first);
     await t.pump();
     await tapTile(t, 5);
-    expect(find.text('Tile 5 is empty: patch it in PATCH first.'), findsOneWidget);
+    expect(find.text('PERSONALITY LIBRARY'), findsOneWidget); // an empty one: its type from the library
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
     await tapTile(t, 8);
     expect(find.text('Tile 8 is on DMX 2: RDM reaches DMX 1 only.'), findsOneWidget);
     await tapTile(t, 9);
     expect(find.text('Spot 60 has no mode with 5 ch (tile 9).'), findsOneWidget);
     expect(box.rdm('set'), isEmpty);
     expect(box.sets(), isEmpty);
+    await close(t, c);
+  });
+
+  // two Yaras (maker and model as a real one may tell them) and one the library has no name for
+  List<Map<String, dynamic>> unpatched() => [
+        for (final n in [1, 2])
+          {...dev('02e2:0002000$n', 'YARA', 1, 3, [(3, 'HSV'), (3, 'HSI'), (11, '11CH')], modelId: 7), 'maker': 'CLF Lighting'},
+        {...dev('7ff4:00000009', 'LED PAR 7in1', 1, 1, [(4, 'Mode A'), (5, 'Mode B')], modelId: 9), 'maker': 'OEM'},
+      ];
+
+  testWidgets('an empty tile is patched from the library: asked once, free addresses, remembered', (t) async {
+    final (c, box) = await open(t, unpatched());
+    expect(find.text('library: CLF Yara, 11 ch'), findsNWidgets(2));
+    expect(find.text('not in the library by this name'), findsOneWidget);
+    await t.tap(find.text('CLF Lighting YARA').first);
+    await t.pump();
+    await tapTile(t, 20);
+    expect(find.text('Tile 20 becomes'), findsOneWidget);
+    expect(find.textContaining('11 ch, address 1-'), findsOneWidget);
+    expect(box.sets(), isEmpty); // nothing before Ok
+    await t.tap(find.text('Ok'));
+    await t.pumpAndSettle();
+    final one = box.fixtures['20'] as Map;
+    expect((one['type'], one['mode'], one['rdm']), ('clf--yara', '11 ch', '02e2:00020001'));
+    expect(box.rdm('set').last, allOf(containsPair('addr', one['addr']), isNot(contains('mode'))));
+    final links = box.sets().last;
+    expect(links['path'], 'box');
+    expect(links['v'], {
+      'rdmLinks': {
+        '02e2:0007': {'maker': 'CLF', 'type': 'clf--yara', 'modes': {'3': '11 ch'}}
+      }
+    });
+    // WALK chose the other one: the same model and mode is not asked again
+    await tapTile(t, 21);
+    await t.pumpAndSettle();
+    expect(find.text('Tile 21 becomes'), findsNothing);
+    final two = box.fixtures['21'] as Map;
+    expect((two['type'], two['rdm'], two['addr']), ('clf--yara', '02e2:00020002', (one['addr'] as int) + 11));
+    expect(find.text('20 ✓'), findsOneWidget);
+    expect(find.text('21 ✓'), findsOneWidget);
+    expect(box.sets().where((m) => m['path'] == 'box'), hasLength(1));
+    await close(t, c);
+  });
+
+  testWidgets('Cancel patches nothing; a name not in the library: picked once, then known', (t) async {
+    final (c, box) = await open(t, unpatched());
+    await t.tap(find.text('CLF Lighting YARA').first);
+    await t.pump();
+    await tapTile(t, 20);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(box.sets(), isEmpty);
+
+    await t.tap(find.text('OEM LED PAR 7in1'));
+    await t.pump();
+    await tapTile(t, 20);
+    for (final pick in ['Sim', 'par', '4ch']) {
+      await t.tap(find.descendant(of: find.byType(Dialog), matching: find.text(pick)).last);
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Ok'));
+    await t.pumpAndSettle();
+    expect((box.fixtures['20'] as Map)['type'], 'par');
+    expect(find.text('library: Sim par, 4ch'), findsOneWidget);
+    expect(c.state.get('box/rdmLinks/7ff4:0009/type'), 'par');
+    await close(t, c);
+  });
+
+  testWidgets('a picked mode the fixture does not have patches nothing', (t) async {
+    final (c, box) = await open(t, unpatched());
+    await t.tap(find.text('OEM LED PAR 7in1'));
+    await t.pump();
+    await tapTile(t, 20);
+    for (final pick in ['Sim', 'spot', '16ch']) {
+      await t.tap(find.descendant(of: find.byType(Dialog), matching: find.text(pick)).last);
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Ok'));
+    await t.pumpAndSettle();
+    expect(find.text('LED PAR 7in1 has no mode with 16 ch: nothing patched.'), findsOneWidget);
+    expect(box.fixtures['20'], isNull);
+    expect(box.rdm('set'), isEmpty);
+    await close(t, c);
+  });
+
+  testWidgets('two modes with the same channel count: a tile gets its own one', (t) async {
+    final (c, box) = await open(t, unpatched());
+    box.fixtures['30'] = {'type': 'clf--yara', 'mode': 'HSI', 'univ': 1, 'addr': 300};
+    box.box({'t': 'changed', 'rev': ++box.rev, 'path': 'fixtures/30', 'v': box.fixtures['30']});
+    await t.pump();
+    await t.pump();
+    await t.tap(find.text('CLF Lighting YARA').first);
+    await t.pump();
+    await tapTile(t, 30);
+    expect(box.rdm('set').last, allOf(containsPair('addr', 300), containsPair('mode', 2)));
+    expect(find.text('30 ✓'), findsOneWidget);
     await close(t, c);
   });
 

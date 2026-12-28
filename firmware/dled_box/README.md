@@ -151,6 +151,12 @@ Making one (GitHub builds, the owner's PC signs):
    its own key next to it (`--new-android-key` makes it, once): lose it, and
    phones have to remove the app before they can take a newer one.
 
+   The release page then has a file for each piece of the web app (GitHub has
+   no folders there). With `--one-file` the box's files are one
+   `wcue-box.bin`, of which a box fetches only the parts it needs. **Boxes
+   before 2.1.6 can't read that**: they refuse it and stay on their version.
+   So 2.1.6 goes out without it, and it is used once every box runs 2.1.6.
+
 The Windows app from a release updates itself the same way, with the box's key
 (`wcue-windows.release`; `dled_app/lib/proto/app_update.dart`): it gets a newer
 full release in the background and runs it from the next start on. OPTIONS >

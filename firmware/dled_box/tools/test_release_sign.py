@@ -31,13 +31,28 @@ class ReleaseSign(unittest.TestCase):
 
     def make(self, **k):
         return rs.make(self.key, k.get("version", "2.1.0"), k.get("fw", FW),
-                       k.get("web") or self.web("index.html", "main.dart.js.gz"), self.out, k.get("channel", "stable"))
+                       k.get("web") or self.web("index.html", "main.dart.js.gz"), self.out, k.get("channel", "stable"), one_file=k.get("one_file", False))
 
     def test_made_and_checked(self):
         self.make()
         m = rs.check(self.key.public_key(), self.out)
         self.assertEqual("2.1.0", m["version"])
         self.assertEqual(2, len(m["www"]))
+
+    def test_one_file(self):
+        self.make(one_file=True)
+        self.assertEqual({rs.PACK, rs.NAME}, set(os.listdir(self.out)))
+        m = rs.check(self.key.public_key(), self.out)
+        self.assertNotIn("file", m["fw"])  # what an older box refuses it by
+        pack = rs.read(os.path.join(self.out, rs.PACK))
+        w = {w["path"]: pack[w["at"]:w["at"] + w["size"]] for w in m["www"]}
+        self.assertEqual({"/index.html": b"content of index.html", "/main.dart.js.gz": b"content of main.dart.js.gz"}, w)
+        self.assertEqual(FW, pack[:m["fw"]["size"]])
+        with open(os.path.join(self.out, rs.PACK), "r+b") as f:
+            f.seek(m["www"][1]["at"])
+            f.write(b"x")
+        with self.assertRaisesRegex(ValueError, rs.PACK):
+            rs.check(self.key.public_key(), self.out)
 
     def test_another_key(self):
         self.make()

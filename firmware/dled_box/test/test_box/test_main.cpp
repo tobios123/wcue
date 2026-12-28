@@ -104,6 +104,25 @@ static void test_pin() {
   TEST_ASSERT_TRUE(d["pin"].isNull());
 }
 
+// which library type an RDM model is (the app's PATCH > RDM): kept with the
+// box's settings, so for every show and after a restart
+static void test_rdm_links_kept() {
+  JsonDocument v;
+  deserializeJson(v, "{\"rdmLinks\":{\"02e2:0005\":{\"maker\":\"CLF\",\"type\":\"clf--yara\",\"modes\":{\"4\":\"11 ch\"}}}}");
+  TEST_ASSERT_EQUAL_STRING("", proto->state().set("box", v.as<JsonVariantConst>(), true).c_str());
+  JsonDocument saved;
+  boxSettingsJson(*proto, saved);
+  TEST_ASSERT_EQUAL_STRING("clf--yara", saved["rdmLinks"]["02e2:0005"]["type"] | "");
+  JsonDocument none;
+  deserializeJson(none, "{\"rdmLinks\":{}}");
+  proto->state().set("box", none.as<JsonVariantConst>(), true);
+  loadBoxSettings(*proto, saved.as<JsonVariantConst>());
+  TEST_ASSERT_EQUAL_STRING("11 ch", proto->state().get("box/rdmLinks/02e2:0005/modes/4") | "");
+  JsonDocument bad;
+  deserializeJson(bad, "{\"rdmLinks\":7}");
+  TEST_ASSERT_EQUAL_STRING("value", proto->state().set("box", bad.as<JsonVariantConst>(), true).c_str());
+}
+
 // the show name lives on after the command's own JSON is gone (ArduinoJson
 // 7.2 kept a pointer to it: garbage in the snapshot on the box)
 static void test_show_name_kept() {
@@ -239,6 +258,7 @@ static void test_backup_restore() {
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_pin);
+  RUN_TEST(test_rdm_links_kept);
   RUN_TEST(test_show_name_kept);
   RUN_TEST(test_show_keep);
   RUN_TEST(test_new_client_not_dropped);

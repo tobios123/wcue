@@ -241,6 +241,25 @@ void test_json() {
   TEST_ASSERT_EQUAL(13, strlen(first["uid"] | ""));
   TEST_ASSERT_TRUE(first["modes"].size() >= 2);
   TEST_ASSERT_TRUE(first["footprint"].as<int>() > 0);
+  TEST_ASSERT_EQUAL(0x1234, first["modelId"].as<int>());
+}
+
+// the fixtures named as real ones: the model id tells two makes of fixture
+// apart, two modes with the same channel count keep their own names
+void test_real_named() {
+  SimLine line = SimLine::real(5);
+  Controller c(line, kSelf);
+  cmd(c, "{\"do\":\"find\"}");
+  run(c);
+  TEST_ASSERT_EQUAL(5, (int)c.devices().size());
+  for (const SimDevice &s : line.devices) {
+    const Device *d = c.device(s.uid);
+    TEST_ASSERT_NOT_NULL(d);
+    TEST_ASSERT_EQUAL(s.modelId, d->modelId);
+    TEST_ASSERT_EQUAL(s.modes.size(), d->modeList.size());
+    for (size_t i = 0; i < s.modes.size(); i++)
+      TEST_ASSERT_EQUAL_STRING(s.modes[i].name.c_str(), d->modeList[i].name.c_str());
+  }
 }
 
 static const Param *par(const Device &d, const char *name) {
@@ -463,6 +482,7 @@ int main(int, char **) {
   RUN_TEST(test_identify_one_at_a_time);
   RUN_TEST(test_errors);
   RUN_TEST(test_json);
+  RUN_TEST(test_real_named);
   RUN_TEST(test_settings);
   RUN_TEST(test_two_lines_find_and_set);
   RUN_TEST(test_two_lines_one_flashes);

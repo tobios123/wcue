@@ -99,8 +99,10 @@ class Sha {
 using Sink = std::function<bool(const uint8_t *, size_t)>;
 
 // GET [url] in pieces of kPiece (the last one shorter). GitHub sends a
-// release's files on to another host. "" when all of it came, else why not.
-static std::string get(const std::string &url, uint32_t max, uint8_t *buf, const Sink &sink) {
+// release's files on to another host. With [range] ("bytes=0-99") only that
+// part, [max] bytes long. "" when all of it came, else why not.
+static std::string get(const std::string &url, uint32_t max, uint8_t *buf, const Sink &sink,
+                       const std::string &range = "") {
   esp_http_client_config_t cfg = {};
   cfg.url = url.c_str();
   cfg.crt_bundle_attach = esp_crt_bundle_attach;
@@ -110,6 +112,10 @@ static std::string get(const std::string &url, uint32_t max, uint8_t *buf, const
   cfg.user_agent = "box-updater";
   esp_http_client_handle_t h = esp_http_client_init(&cfg);
   if (!h) return "memory";
+  if (!range.empty() && esp_http_client_set_header(h, "Range", range.c_str()) != ESP_OK) {  // stays for the next host
+    esp_http_client_cleanup(h);
+    return "memory";
+  }
   std::string err = "redirects";
   for (int hop = 0; hop < 5; hop++) {
     if (esp_http_client_open(h, 0) != ESP_OK) {
@@ -124,12 +130,16 @@ static std::string get(const std::string &url, uint32_t max, uint8_t *buf, const
       if (ok) continue;
       break;
     }
-    if (code != 200) {
+    if (code != (range.empty() ? 200 : 206)) {  // 200 to a range: the whole file, from its start
       err = "http " + std::to_string(code);
       break;
     }
     if (len > (int64_t)max) {
       err = "too big";
+      break;
+    }
+    if (!range.empty() && len != (int64_t)max) {
+      err = "range";
       break;
     }
     uint32_t total = 0;
@@ -171,6 +181,13 @@ static std::string assetUrl(const dled::Release &r, const std::string &name) {
   return std::string(DLED_RELEASE_URL "download/") + (r.channel == "test" ? "test" : "v" + r.versionText) + "/" + name;
 }
 
+// One file of the release: its own, or its part of the one they are all in.
+static std::string fetch(const dled::Release &r, const dled::ReleaseFile &f, uint8_t *buf, const Sink &sink) {
+  std::string range;
+  if (f.packed) range = "bytes=" + std::to_string(f.at) + "-" + std::to_string(f.at + f.size - 1);
+  return get(assetUrl(r, f.name), f.size, buf, sink, range);
+}
+
 // The firmware into the other slot; it runs from the next start on.
 // The next piece of a slot, erased a 64 KB block at a time: a sector at a time
 // is far slower, and the whole slot at once (esp_ota_begin with the size)
@@ -188,7 +205,7 @@ static std::string firmware(const dled::Release &r, uint8_t *buf) {
   if (esp_ota_get_boot_partition() != esp_ota_get_running_partition()) return "slot in use";  // the next start's
   Sha sha;
   uint32_t got = 0;
-  std::string err = get(assetUrl(r, r.fw.name), r.fw.size, buf, [&](const uint8_t *d, size_t n) {
+  std::string err = fetch(r, r.fw, buf, [&](const uint8_t *d, size_t n) {
     sha.add(d, n);
     bool ok = writeSlot(p, got, d, n);
     got += n;
@@ -290,7 +307,7 @@ static std::string toSlot(const dled::Release &r, const dled::ReleaseFile &w, ui
   if (Update.isRunning()) return "another update";
   if (slotHash(p, w.size, buf) == w.sha256) return "";
   uint32_t at = 0;
-  std::string err = get(assetUrl(r, w.name), w.size, buf, [&](const uint8_t *d, size_t n) {
+  std::string err = fetch(r, w, buf, [&](const uint8_t *d, size_t n) {
     bool ok = writeSlot(p, at, d, n);
     at += n;
     vTaskDelay(1);
@@ -369,7 +386,7 @@ static std::string stage(const dled::Release &r, const dled::ReleaseFile &w, uin
   std::string to = staged(indexOf(r, w.path));
   File f = LittleFS.open(to.c_str(), "w", true);
   if (!f) return "file";
-  std::string err = get(assetUrl(r, w.name), w.size, buf, [&](const uint8_t *d, size_t n) {
+  std::string err = fetch(r, w, buf, [&](const uint8_t *d, size_t n) {
     bool ok = f.write(d, n) == n;
     vTaskDelay(1);
     return ok;

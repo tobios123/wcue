@@ -193,8 +193,9 @@ bool StateStore::check(const std::string &path, JsonVariantConst v) {
     for (JsonPairConst p : v.as<JsonObjectConst>()) {
       std::string f = p.key().c_str();
       if (f != "name" && f != "dhcp" && f != "ip" && f != "mask" && f != "randomSecs" && f != "fps" &&
-          f != "nodeNames")
+          f != "nodeNames" && f != "rdmLinks")
         return field_ = f, false;
+      if (f == "rdmLinks" && !p.value().is<JsonObjectConst>()) return field_ = f, false;
     }
   }
   if (root == "fixtures" && k.size() == 2 && v.is<JsonObjectConst>()) {

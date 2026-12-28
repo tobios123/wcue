@@ -7,7 +7,7 @@ namespace dled {
 void boxSettingsJson(Protocol &p, JsonDocument &out) {
   out.clear();
   JsonVariantConst b = p.state().get("box");
-  for (const char *k : {"name", "dhcp", "ip", "mask", "randomSecs", "fps", "nodeNames"})
+  for (const char *k : {"name", "dhcp", "ip", "mask", "randomSecs", "fps", "nodeNames", "rdmLinks"})
     if (!b[k].isNull()) out[k] = b[k];
   if (!p.state().get("input").isNull()) out["input"].set(p.state().get("input"));
   if (!p.pin().empty()) out["pin"] = p.pin();
@@ -15,7 +15,7 @@ void boxSettingsJson(Protocol &p, JsonDocument &out) {
 
 void loadBoxSettings(Protocol &p, JsonVariantConst s) {
   JsonDocument b;
-  for (const char *k : {"name", "dhcp", "ip", "mask", "randomSecs", "fps", "nodeNames"})
+  for (const char *k : {"name", "dhcp", "ip", "mask", "randomSecs", "fps", "nodeNames", "rdmLinks"})
     if (!s[k].isNull()) b[k] = s[k];
   if (b.size()) p.change("box", b.as<JsonVariantConst>());
   if (s["input"].is<JsonObjectConst>()) p.change("input", s["input"]);

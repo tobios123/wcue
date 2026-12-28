@@ -1,7 +1,11 @@
 """Signs a build that GitHub made and publishes it as a release
 (README "Updates from GitHub"):
 
-    python tools/release_publish.py RUN_ID --key KEY.pem [--repo owner/name]
+    python tools/release_publish.py RUN_ID --key KEY.pem [--repo owner/name] [--one-file]
+
+--one-file: the box's files as one wcue-box.bin, so the release page stays
+short. Only once every box runs 2.1.6 or later: an older one refuses such a
+release, and stays on its version until it is updated over the network.
 
 The box's files get the box key; the Android app gets the Android key
 (android-key.pem and android-cert.pem in KEY.pem's folder, made once with
@@ -97,6 +101,7 @@ def main():
     p.add_argument("--new-android-key", action="store_true")
     p.add_argument("--key", required=True)
     p.add_argument("--repo", default="tobios123/wcue")
+    p.add_argument("--one-file", action="store_true")
     o = p.parse_args()
     folder = os.path.dirname(os.path.abspath(o.key))
     android = [os.path.join(folder, n) for n in ("android-key.pem", "android-cert.pem")]
@@ -118,7 +123,7 @@ def main():
         test = "-test." in version
         out = os.path.join(t, "out")
         rs.make(key, version, rs.read(os.path.join(t, "firmware.bin")), os.path.join(t, "dled_web.zip"), out,
-                "test" if test else "stable")
+                "test" if test else "stable", one_file=o.one_file)
         rs.check(key.public_key(), out)
         # the manifest last: a box that looks meanwhile finds the files it names
         files = [os.path.join(out, n) for n in sorted(os.listdir(out), key=lambda n: n == rs.NAME)]

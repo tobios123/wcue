@@ -632,6 +632,7 @@ void Controller::list(JsonArray a, int univ, const std::function<bool(const Devi
     if (univ) o["univ"] = univ;
     o["maker"] = d.maker;
     o["model"] = d.model;
+    o["modelId"] = d.modelId;
     if (!d.label.empty()) o["label"] = d.label;
     o["footprint"] = d.footprint;
     o["addr"] = d.addr;

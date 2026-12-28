@@ -25,6 +25,7 @@ struct SimMakerParam {
 struct SimDevice {
   Uid uid;
   std::string maker, model, label;
+  uint16_t modelId = 0x1234;
   std::vector<Mode> modes;  // at least one
   int mode = 1, addr = 1;
   bool muted = false, identify = false;
@@ -50,6 +51,10 @@ class SimLine : public Transport {
   size_t transact(const uint8_t *req, size_t n, uint8_t *resp, size_t cap, bool expect) override;
   // [n] made-up fixtures of a few kinds (the PC box's --sim-rdm N)
   static SimLine demo(int n);
+  // [n] fixtures named and with modes as in the manuals of real ones (the PC
+  // box's --sim-rdm-real N), to try the link to the library. Their model ids
+  // and the exact texts are made up: the makers don't publish them.
+  static SimLine real(int n);
 
  private:
   size_t answer(SimDevice &d, const Packet &q, uint8_t *resp);

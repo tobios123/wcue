@@ -168,9 +168,9 @@ class _PatchScreenState extends State<PatchScreen> {
   void _personality() {
     showDialog<void>(
       context: context,
-      builder: (_) => _LibraryDialog(
+      builder: (_) => LibraryDialog(
         client: c,
-        onOk: (typeId, mode, channels) {
+        onOk: (maker, typeId, mode, channels) {
           var from = 1;
           final slots = _slots.toSet();
           for (final s in _slots) {
@@ -373,22 +373,34 @@ class _AddressDialogState extends State<_AddressDialog> {
 
 // --- PERSONALITY LIBRARY: maker / model / mode from the box, IMPORT GDTF -------
 
-class _LibraryDialog extends StatefulWidget {
+class LibraryDialog extends StatefulWidget {
   final BoxClient client;
-  final void Function(String typeId, String mode, int channels) onOk;
-  const _LibraryDialog({required this.client, required this.onOk});
+  final void Function(String maker, String typeId, String mode, int channels) onOk;
+
+  /// Where it opens (PATCH > RDM: the maker and model the fixture tells).
+  final String? maker, type;
+  const LibraryDialog({super.key, required this.client, required this.onOk, this.maker, this.type});
 
   @override
-  State<_LibraryDialog> createState() => _LibraryDialogState();
+  State<LibraryDialog> createState() => _LibraryDialogState();
 }
 
-class _LibraryDialogState extends State<_LibraryDialog> {
-  String? _maker, _type, _mode;
+class _LibraryDialogState extends State<LibraryDialog> {
+  late String? _maker = widget.maker, _type = widget.maker == null ? null : widget.type;
+  String? _mode;
   String _status = '';
   String? _removing; // REMOVE tapped once: what the second tap removes
   final _makers = ScrollController();  // A-Z jumps in it
   // the box's library (on its flash) and the show's types together
   late final BoxLibrary _lib = BoxLibrary(widget.client)..loadMakers();
+
+  @override
+  void initState() {
+    super.initState();
+    final maker = _maker, type = _type;
+    if (maker != null) _lib.loadModels(maker);
+    if (maker != null && type != null) _lib.loadType(maker, type);
+  }
 
   @override
   void dispose() {
@@ -616,13 +628,13 @@ class _LibraryDialogState extends State<_LibraryDialog> {
                           ? null
                           : () async {
                               final m = modes.firstWhere((m) => m['name'] == _mode);
-                              final type = _type!, mode = _mode!;
+                              final maker = _maker!, type = _type!, mode = _mode!;
                               // a type from the box's library goes into the show first
-                              final err = await _lib.intoShow(_maker!, type);
+                              final err = await _lib.intoShow(maker, type);
                               if (!context.mounted) return;
                               if (err.isNotEmpty) return setState(() => _status = 'Not patched: $err');
                               Navigator.of(context).pop();
-                              widget.onOk(type, mode, (m['channels'] as num?)?.toInt() ?? 1);
+                              widget.onOk(maker, type, mode, (m['channels'] as num?)?.toInt() ?? 1);
                             }),
                   const SizedBox(width: 8),
                   DialogButton('Cancel', onTap: () => Navigator.of(context).pop()),

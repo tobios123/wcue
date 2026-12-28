@@ -109,6 +109,7 @@ class Engine {
     std::map<std::string, float> defaults;
     std::map<std::string, float> idle;  // a frame's start: every channel attribute 0, pan / tilt centre, the defaults
     std::map<std::string, std::vector<WheelSet>> sets;
+    std::set<std::string> jump;  // lamp on / off, reset: never faded (a fade would pass through them)
     bool hasDimmer = false, virt = false, invPan = false, invTilt = false, swapPT = false;
     bool rgb = false, cmy = false, w = false, wwcw = false, amber = false, uv = false;
     int matrix = 0, seg = 0;  // a matrix tile: no DMX, its look goes to the node

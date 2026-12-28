@@ -109,10 +109,23 @@ std::string readRelease(const std::string &file, const std::string &board, const
   if (!parseVersion(r.versionText, r.version)) return "version";
   if (!goodName(r.versionText)) return "version";  // it goes into an address
   if (r.channel == "stable" && r.version.dev) return "version";
+  // all in one file: where [f] is in it, false when that can't be
+  JsonObjectConst pack = d["pack"];
+  std::string packName = pack["file"] | "";
+  uint32_t packSize = pack["size"] | 0u;
+  if (!pack.isNull() && (!goodName(packName) || !packSize)) return "pack";
+  auto inPack = [&](JsonObjectConst f, ReleaseFile &o) {
+    if (!f["at"].is<uint32_t>()) return false;
+    o.name = packName;
+    o.packed = true;
+    o.at = f["at"];
+    return o.at <= packSize && o.size <= packSize - o.at;
+  };
   JsonObjectConst fw = d["fw"];
   r.fw.name = fw["file"] | "";
   r.fw.size = fw["size"] | 0u;
   r.fw.sha256 = fw["sha256"] | "";
+  if (!pack.isNull() && !inPack(fw, r.fw)) return "pack";
   if (!goodName(r.fw.name) || !r.fw.size || r.fw.size > kMaxFirmware || !goodHash(r.fw.sha256)) return "fw";
   std::set<std::string> paths;
   for (JsonObjectConst f : d["www"].as<JsonArrayConst>()) {
@@ -122,6 +135,7 @@ std::string readRelease(const std::string &file, const std::string &board, const
     w.sha256 = f["sha256"] | "";
     if (!goodPath(w.path) || !w.size || !goodHash(w.sha256) || !paths.insert(w.path).second) return "www";
     w.name = "www-" + w.sha256.substr(0, 16);  // release_sign.py names them so
+    if (!pack.isNull() && !inPack(f, w)) return "pack";
     r.www.push_back(w);
   }
   if (!paths.count("/index.html")) return "www";

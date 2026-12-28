@@ -212,6 +212,23 @@ void Engine::compileFixtures() {
       }
       x.sets[s.key().c_str()] = list;
     }
+    {  // channels that switch the lamp or reset the fixture, by their named ranges
+      JsonArrayConst table = lib[type]["ranges"].as<JsonArrayConst>();
+      JsonArrayConst refs = mode["ranges"].as<JsonArrayConst>();
+      JsonArrayConst attrs = mode["attrs"].as<JsonArrayConst>();
+      for (size_t i = 0; i < attrs.size() && i < refs.size(); i++) {
+        std::string a = attrs[i] | "";
+        if (a.empty() || !refs[i].is<int>()) continue;
+        bool wheel = a.compare(0, 5, "Color") == 0 || a.compare(0, 4, "Gobo") == 0;
+        bool jump = a.compare(0, 7, "Control") == 0;
+        for (JsonArrayConst r : table[refs[i].as<int>()].as<JsonArrayConst>()) {
+          if (jump) break;
+          std::string k = r[3]["k"] | "";
+          jump = k == "lampon" || k == "lampoff" || (k == "reset" && !wheel);
+        }
+        if (jump) x.jump.insert(a);
+      }
+    }
     if (mode["sets"].isNull()) {  // an open-library type: the slots from its ranges (DLED2_PROTOCOL.md 4)
       JsonArrayConst table = lib[type]["ranges"].as<JsonArrayConst>();
       JsonArrayConst refs = mode["ranges"].as<JsonArrayConst>();
@@ -1099,12 +1116,14 @@ void Engine::applyLook(const Look &l, std::map<int, Out> &outs, float p, Run *ru
       }
       float pa = p;
       if (run && (!l.fades.empty() || !l.delays.empty())) pa = groupP(groupOf(a.first));
+      bool jump = f->second.jump.count(a.first) > 0;
+      if (jump) pa = pa > 0 ? 1 : 0;  // at the start of the fade, after its delay
       float v = from + (a.second - from) * pa;
       // an LPU show's RELEASE fades every attribute to idle, not only intensity
       if (htp && run && run->releasing) {
         float rp = run->relFade ? clamp01((float)(now - run->relStart) / run->relFade) : 1;
         float idle = (a.first == "Pan" || a.first == "Tilt") ? 32767.f : 0.f;
-        v = idle + (v - idle) * (1 - rp);
+        v = jump ? idle : idle + (v - idle) * (1 - rp);
       }
       // HTP (an LPU show): the highest of the playbacks that set it this frame
       if (run && htp) run->cur[fv.first][a.first] = v;
@@ -1128,6 +1147,7 @@ void Engine::applyLook(const Look &l, std::map<int, Out> &outs, float p, Run *ru
         float idle = (a.first == "Pan" || a.first == "Tilt") ? 32767.f : 0.f;
         float v = a.second + (idle - a.second) * p;
         v = idle + (v - idle) * (1 - rp);
+        if (fix_[fo.first].jump.count(a.first)) v = idle;
         run->cur[fo.first][a.first] = v;
         bool had = o.from(a.first);
         float &slot = o.v[a.first];

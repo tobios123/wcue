@@ -250,6 +250,37 @@ static void test_beam_fade_on_a_wheel() {
   TEST_ASSERT_TRUE(between > 10);  // on its way between the slots
 }
 
+// a channel with lamp on / off or a reset jumps: a fade from 0 to "Lamp on"
+// (101-255) would pass through "Lamp off" (26-100)
+static void test_lamp_never_fades() {
+  send("{\"t\":\"set\",\"path\":\"library/beam\",\"v\":{\"maker\":\"T\",\"model\":\"Beam\",\"source\":\"dled\","
+       "\"ranges\":[[[0,25,\"No function\",{\"k\":\"none\"}],[26,100,\"Lamp off\",{\"k\":\"lampoff\"}],"
+       "[101,255,\"Lamp on\",{\"k\":\"lampon\"}]]],"
+       "\"modes\":[{\"name\":\"3 ch\",\"channels\":3,\"attrs\":[\"Dimmer\",\"Focus1\",\"Control2\"],\"cells\":1,"
+       "\"ranges\":[null,null,0]}]}}");
+  send("{\"t\":\"set\",\"path\":\"fixtures/4\",\"v\":{\"type\":\"beam\",\"mode\":\"3 ch\",\"univ\":2,\"addr\":21}}");
+  send("{\"t\":\"edit\",\"on\":true}");
+  send("{\"t\":\"sel\",\"fixtures\":[4]}");
+  send("{\"t\":\"prog\",\"set\":{\"4\":{\"Dimmer\":65535,\"Focus1\":65535,\"Control2\":65535}}}");
+  send("{\"t\":\"cue\",\"pb\":1,\"do\":\"record\"}");
+  send("{\"t\":\"set\",\"path\":\"playbacks/1/cues/1\",\"v\":{\"fade\":1000}}");
+  send("{\"t\":\"prog\",\"do\":\"clear_all\"}");
+  send("{\"t\":\"edit\",\"on\":false}");
+  send("{\"t\":\"pb\",\"pb\":1,\"do\":\"go\"}", 1000);
+  for (uint32_t t = 1000; t <= 2100; t += 20) {
+    frame(t);
+    TEST_ASSERT_TRUE(dmx[1][22] == 0 || dmx[1][22] == 255);  // never "Lamp off"
+    if (t == 1500) TEST_ASSERT_INT_WITHIN(2, 127, dmx[1][21]);  // the focus does fade
+  }
+  TEST_ASSERT_EQUAL(255, dmx[1][22]);
+  send("{\"t\":\"pb\",\"pb\":1,\"do\":\"release\"}", 3000);
+  for (uint32_t t = 3000; t <= 4200; t += 20) {
+    frame(t);
+    TEST_ASSERT_TRUE(dmx[1][22] == 0 || dmx[1][22] == 255);
+  }
+  TEST_ASSERT_EQUAL(0, dmx[1][22]);
+}
+
 // an open-library type has no sets: its wheel slots come from its ranges
 static void test_slots_from_ranges() {
   send("{\"t\":\"set\",\"path\":\"library/wheel\",\"v\":{\"maker\":\"T\",\"model\":\"Wheel\",\"source\":\"qlcplus\","
@@ -480,6 +511,7 @@ int main(int, char **) {
   RUN_TEST(test_fx_params);
   RUN_TEST(test_beam_fade_on_a_wheel);
   RUN_TEST(test_slots_from_ranges);
+  RUN_TEST(test_lamp_never_fades);
   RUN_TEST(test_colour_page_rules);
   RUN_TEST(test_blackout_and_flash);
   RUN_TEST(test_resume_after_restart);

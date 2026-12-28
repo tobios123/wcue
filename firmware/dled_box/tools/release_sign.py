@@ -6,9 +6,11 @@
         which goes into the firmware. The key file never goes into Git or
         on GitHub: this refuses a place inside a Git folder.
     python tools/release_sign.py make --key KEY.pem --version 2.1.0 \\
-        --firmware firmware.bin --web dled_web.zip --out OUT [--channel test]
+        --firmware firmware.bin --web dled_web.zip --out OUT [--channel test] [--one-file]
         OUT gets the files of the release: firmware.bin, www-<hash> for each
-        web app file and <product>.release (signature + manifest)
+        web app file and <product>.release (signature + manifest). --one-file:
+        <product>.bin with all of them in it instead; only boxes on 2.1.6 or
+        later can read that
     python tools/release_sign.py check --pub PUB.pem OUT
         the signature and every file's size and hash
 
@@ -35,6 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, "..", "lib", "release", "release.h"), encoding="utf-8") as _f:
     PRODUCT = re.search(r'kProduct\[\] = "([\w-]+)"', _f.read()).group(1)
 NAME = PRODUCT + ".release"
+PACK = PRODUCT + ".bin"
 MAX_FW = 0x300000
 MAX_RELEASE = 32 * 1024
 
@@ -92,13 +95,16 @@ def write_signed(key, manifest, path):
         f.write(signed(key, manifest))
 
 
-def make(key, version, fw, web_zip, out, channel="stable", board="esp32-s3-eth"):
+def make(key, version, fw, web_zip, out, channel="stable", board="esp32-s3-eth", one_file=False):
     rx = r"\d{1,5}\.\d{1,5}\.\d{1,5}" + (r"-test\.\d{1,5}" if channel == "test" else "")
     if not re.fullmatch(rx, version):
         raise ValueError("version: like 2.1.0, a test release like 2.1.0-test.7")
     if not fw or len(fw) > MAX_FW or fw[0] != 0xE9:
         raise ValueError("firmware: not an ESP32 app of at most 3 MB")
-    www, files = [], {"firmware.bin": fw}
+    fw_entry = {"file": "firmware.bin", "size": len(fw), "sha256": sha(fw)}
+    www, files, pack = [], {"firmware.bin": fw}, bytearray(fw)
+    if one_file:  # no "file": an older box refuses it at once
+        fw_entry = {"at": 0, "size": len(fw), "sha256": sha(fw)}
     with zipfile.ZipFile(web_zip) as z:
         for n in sorted(z.namelist()):
             if n.endswith("/"):
@@ -108,13 +114,17 @@ def make(key, version, fw, web_zip, out, channel="stable", board="esp32-s3-eth")
             data = z.read(n)
             h = sha(data)
             www.append({"path": "/" + n, "size": len(data), "sha256": h})
+            if one_file:
+                www[-1]["at"] = len(pack)
+                pack += data
             files["www-" + h[:16]] = data
     if not any(w["path"] == "/index.html" for w in www):
         raise ValueError("web app: no index.html")
-    release = signed(key, {
-        "product": PRODUCT, "board": board, "channel": channel, "version": version,
-        "fw": {"file": "firmware.bin", "size": len(fw), "sha256": sha(fw)}, "www": www,
-    })
+    manifest = {"product": PRODUCT, "board": board, "channel": channel, "version": version, "fw": fw_entry, "www": www}
+    if one_file:
+        files = {PACK: bytes(pack)}
+        manifest["pack"] = {"file": PACK, "size": len(pack)}
+    release = signed(key, manifest)
     if len(release) > MAX_RELEASE:
         raise ValueError("the release file is over 32 kB: too many web app files")
     os.makedirs(out, exist_ok=True)
@@ -136,9 +146,15 @@ def check(pub, out):
     except (InvalidSignature, ValueError):
         raise ValueError("the signature is not good")
     m = json.loads(manifest)
-    files = [(m["fw"]["file"], m["fw"])] + [("www-" + w["sha256"][:16], w) for w in m["www"]]
-    for name, f in files:
-        data = read(os.path.join(out, name))
+    if "pack" in m:
+        whole = read(os.path.join(out, m["pack"]["file"]))
+        if len(whole) != m["pack"]["size"]:
+            raise ValueError(f"{m['pack']['file']} is not the file that was signed")
+        files = [(f"{m['pack']['file']} at {f['at']}", f, whole[f["at"]:f["at"] + f["size"]]) for f in [m["fw"], *m["www"]]]
+    else:
+        files = [(n, f, read(os.path.join(out, n))) for n, f in
+                 [(m["fw"]["file"], m["fw"])] + [("www-" + w["sha256"][:16], w) for w in m["www"]]]
+    for name, f, data in files:
         if len(data) != f["size"] or sha(data) != f["sha256"]:
             raise ValueError(f"{name} is not the file that was signed")
     return m
@@ -154,6 +170,7 @@ def main():
     for o in ("key", "version", "firmware", "web", "out"):
         a.add_argument("--" + o, required=True)
     a.add_argument("--channel", choices=["stable", "test"], default="stable")
+    a.add_argument("--one-file", action="store_true")
     a = s.add_parser("check")
     a.add_argument("--pub", required=True)
     a.add_argument("out")
@@ -166,7 +183,7 @@ def main():
             print(keygen(o.key, one))
         elif o.cmd == "make":
             key = load_key(o.key)
-            make(key, o.version, read(o.firmware), o.web, o.out, o.channel)
+            make(key, o.version, read(o.firmware), o.web, o.out, o.channel, one_file=o.one_file)
             print(f"{o.out}: {o.version} ({o.channel}) signed")
         else:
             m = check(serialization.load_pem_public_key(read(o.pub)), o.out)

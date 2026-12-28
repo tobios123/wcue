@@ -36,6 +36,57 @@ void main() {
     }
   });
 
+  test('every fix has whole ranges and as many channels as it says', () {
+    for (final e in fixes.entries) {
+      final t = e.value as Map;
+      for (final r in (t['ranges'] as List? ?? const []).cast<List>()) {
+        expect(r.first[0], 0, reason: e.key);
+        expect(r.last[1], 255, reason: e.key);
+        for (var i = 1; i < r.length; i++) {
+          expect(r[i][0], r[i - 1][1] + 1, reason: '${e.key} ${r[i]}');
+        }
+      }
+      for (final m in (t['modes'] as List).cast<Map>()) {
+        expect((m['attrs'] as List).length, m['channels'], reason: '${e.key} ${m['name']}');
+      }
+    }
+  });
+
+  Map<String, List<(String, int)>> slots(String id, String mode) {
+    final t = lib[id] as Map;
+    final m = (t['modes'] as List).cast<Map>().firstWhere((m) => m['name'] == mode);
+    final sets = withSlots(t, m.cast<String, dynamic>())['sets'] as Map;
+    return {
+      for (final e in sets.entries)
+        '${e.key}': [for (final s in e.value as List) ('${s['name']}', (s['v'] as int) >> 8)],
+    };
+  }
+
+  test('CLF Aorun: the lamp and reset channels, 15 colours, 14 gobos, the shutter starts open', () {
+    for (final (mode, reset, lamp) in [('14 CH', 14, 14), ('16 CH', 15, 16), ('16 CH PLUS', 15, 16)]) {
+      final t = lib['clf--aorun'] as Map;
+      final m = (t['modes'] as List).cast<Map>().firstWhere((m) => m['name'] == mode);
+      List kinds(int ch) => [for (final r in t['ranges'][m['ranges'][ch - 1]] as List) if (r.length > 3) r[3]['k']];
+      expect(kinds(lamp), containsAll(['lampoff', 'lampon']), reason: mode);
+      expect(kinds(reset), contains('reset'), reason: mode);
+      expect(m['defaults'], {'Shutter1': 255 << 8});
+      final s = slots('clf--aorun', mode);
+      expect(s['Color1'], hasLength(15));
+      expect(s['Gobo1']!.map((x) => x.$2), [for (var i = 0; i < 15; i++) i * 4]);
+      expect(s['Prism1']!.map((x) => x.$2), [0, 64, 128, 192]);
+      expect(s.keys, isNot(contains('Control2')));
+    }
+  });
+
+  test('CLF Yara: channel 11 is the settings, not UV; Rush MH6: 36 colours', () {
+    final yara = (lib['clf--yara']['modes'] as List).cast<Map>().firstWhere((m) => m['channels'] == 11);
+    expect(yara['attrs'][10], 'Control1');
+    expect(yara['attrs'], isNot(contains('ColorAdd_UV')));
+    final c = slots('martin--rush-mh6-wash', 'Standard')['Color1']!;
+    expect(c, hasLength(37));
+    expect([c[1], c[36]], [('Colour 1', 11), ('Colour 36', 186)]);
+  });
+
   test('On/Off Switch: OFF is 0, ON is 255', () {
     final t = lib['generic--on-off-switch'] as Map;
     final sets = withSlots(t, (t['modes'][0] as Map).cast<String, dynamic>())['sets'] as Map;

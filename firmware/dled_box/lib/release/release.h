@@ -8,6 +8,14 @@
 //    "fw":{"file":"firmware.bin","size":1707552,"sha256":"<64 hex>"},
 //    "www":[{"path":"/index.html","size":1559,"sha256":"<64 hex>"}, ...]}
 //
+// or with all of them in one file, each from its place `at`:
+//
+//    "pack":{"file":"wcue-box.bin","size":9000000},
+//    "fw":{"at":0,"size":...,"sha256":...},"www":[{"at":1707552,"path":...}, ...]
+//
+// Boxes before 2.1.6 know only the first; `fw` without a `file` makes them
+// refuse the second before they fetch anything.
+//
 // Nothing here touches the network or the flash, so it is tested on the PC
 // (test/test_release); the signature check itself is signature.cpp (the box).
 #pragma once
@@ -40,7 +48,9 @@ struct ReleaseFile {
   std::string name;  // the file's name in the release
   std::string path;  // web app: where it goes under /www ("/index.html")
   uint32_t size = 0;
-  std::string sha256;  // 64 lower case hex digits
+  std::string sha256;   // 64 lower case hex digits
+  bool packed = false;  // a part of the file [name], from [at] on
+  uint32_t at = 0;
 };
 
 struct Release {

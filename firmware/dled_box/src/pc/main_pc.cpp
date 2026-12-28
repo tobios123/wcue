@@ -470,6 +470,7 @@ void saveWhenQuiet(uint32_t now) {
 
 // --sim-rdm N: N made-up RDM fixtures on a simulated DMX line (rdm_sim.h),
 // answering about as fast as real ones (a few transactions a frame);
+// --sim-rdm-real N: N named as real ones instead (to try the library link)
 // --sim-rdm2 N: a second DMX output with N more
 static dled::rdm::SimLine rdmLine[2];
 static dled::rdm::Lines *rdmCtl;
@@ -487,7 +488,7 @@ static void rdmSteps() {
 }
 
 int main(int argc, char **argv) {
-  int port = 8080, simRdm = 0, simRdm2 = 0;
+  int port = 8080, simRdm = 0, simRdm2 = 0, simRdmReal = 0;
   for (int i = 1; i + 1 < argc; i += 2) {
     if (!std::strcmp(argv[i], "--port")) port = std::atoi(argv[i + 1]);
     if (!std::strcmp(argv[i], "--show-file")) showFile = argv[i + 1];
@@ -497,6 +498,7 @@ int main(int argc, char **argv) {
     if (!std::strcmp(argv[i], "--artnet")) artnetOn = std::atoi(argv[i + 1]) != 0;
     if (!std::strcmp(argv[i], "--sim-audio")) simAudio = std::atoi(argv[i + 1]) != 0;
     if (!std::strcmp(argv[i], "--sim-rdm")) simRdm = std::atoi(argv[i + 1]);
+    if (!std::strcmp(argv[i], "--sim-rdm-real")) simRdmReal = std::atoi(argv[i + 1]);
     if (!std::strcmp(argv[i], "--sim-rdm2")) simRdm2 = std::atoi(argv[i + 1]);
   }
   WSADATA wsa;
@@ -517,9 +519,10 @@ int main(int argc, char **argv) {
   info.fw = "2.0.0-dev";
   info.board = "PC";
   info.caps = {"dmx", "universes:4", "gdtf", "effects", "matrix", "audio", "lib"};
+  if (simRdmReal > 0) simRdm = simRdmReal, simRdm2 = 0;
   if (simRdm > 0 || simRdm2 > 0) {
     const dled::rdm::Uid self{0x7FF0, 0x50430001};
-    rdmLine[0] = dled::rdm::SimLine::demo(simRdm + simRdm2);
+    rdmLine[0] = simRdmReal > 0 ? dled::rdm::SimLine::real(simRdmReal) : dled::rdm::SimLine::demo(simRdm + simRdm2);
     auto &all = rdmLine[0].devices;  // (the last ones on the second line)
     rdmLine[1].devices.assign(all.begin() + simRdm, all.end());
     all.resize(simRdm);

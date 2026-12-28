@@ -68,7 +68,7 @@ size_t SimLine::answer(SimDevice &d, const Packet &q, uint8_t *resp) {
       case kDeviceInfo: {
         memset(pd, 0, 19);
         pd[0] = 0x01;                         // RDM 1.0
-        pd[2] = 0x12, pd[3] = 0x34;           // model id
+        pd[2] = d.modelId >> 8, pd[3] = d.modelId & 0xFF;
         pd[4] = 0x01, pd[5] = 0x01;           // a fixture
         pd[10] = d.footprint() >> 8, pd[11] = d.footprint() & 0xFF;
         pd[12] = (uint8_t)d.mode;
@@ -223,6 +223,39 @@ SimLine SimLine::demo(int n) {
         d.vals = {{kCurve, 2}};
     }
     d.addr = 1;  // out of the box: all on 1
+    l.devices.push_back(d);
+  }
+  return l;
+}
+
+SimLine SimLine::real(int n) {
+  SimLine l;
+  for (int i = 0; i < n; i++) {
+    SimDevice d;
+    // uids in the prototype range: these are not the makers' own
+    d.uid = Uid{0x7FF4, (uint32_t)(0x00200000u * (i + 1) + 0x51 + i * 7919u)};
+    switch (i % 5) {
+      case 0:
+      case 1:
+        d.maker = "CLF Lighting", d.model = "YARA", d.modelId = 0xF001;
+        d.modes = {{4, "4CH"}, {6, "6CH"}, {7, "7CH"}, {11, "11CH"}, {3, "HSV"}, {3, "HSI"}};
+        d.mode = 4;
+        break;
+      case 2:
+        d.maker = "CLF Lighting", d.model = "HERA", d.modelId = 0xF002;
+        d.modes = {{4, "4CH"}, {5, "5CH"}, {6, "6CH"}, {7, "7CH"}, {8, "8CH"}, {11, "11CH"}, {13, "13CH"}, {3, "HSV"}, {3, "HSI"}};
+        d.mode = 9;
+        break;
+      case 3:
+        d.maker = "CLF Lighting", d.model = "AORUN", d.modelId = 0xF003;
+        d.modes = {{14, "14CH"}, {16, "Standard 16CH"}, {16, "16CH PLUS"}};
+        d.mode = 2;
+        break;
+      default:  // a name the library doesn't have: picked once
+        d.maker = "OEM", d.model = "LED PAR 7in1", d.modelId = 0xF004;
+        d.modes = {{4, "4CH"}, {8, "8CH"}};
+    }
+    d.addr = 1;
     l.devices.push_back(d);
   }
   return l;

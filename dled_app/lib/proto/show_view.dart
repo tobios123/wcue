@@ -116,7 +116,11 @@ extension ShowView on BoxState {
   }
 
   /// The first free address on [universe] for [count] channels from [from].
-  int freeAddress(int universe, int count, {int from = 1, Set<int> ignore = const {}}) {
+  int freeAddress(int universe, int count, {int from = 1, Set<int> ignore = const {}}) =>
+      findFree(universe, count, from: from, ignore: ignore) ?? (from < 1 ? 1 : from);
+
+  /// The same, null when there is no room left.
+  int? findFree(int universe, int count, {int from = 1, Set<int> ignore = const {}}) {
     final used = <(int, int)>[];
     obj('fixtures').forEach((k, v) {
       final n = int.tryParse(k) ?? 0;
@@ -129,6 +133,6 @@ extension ShowView on BoxState {
     for (var s = from < 1 ? 1 : from; s + count - 1 <= 512; s++) {
       if (!used.any((u) => s <= u.$2 && u.$1 <= s + count - 1)) return s;
     }
-    return from < 1 ? 1 : from;
+    return null;
   }
 }

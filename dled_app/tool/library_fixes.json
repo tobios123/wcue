@@ -602,5 +602,3233 @@
   ],
   "source": "dled",
   "ver": 20261227
+ },
+ "clf--aorun": {
+  "kind": "Moving Head",
+  "maker": "CLF",
+  "model": "Aorun",
+  "source": "dled",
+  "ver": 20261228,
+  "ranges": [
+   [
+    [
+     0,
+     4,
+     "White",
+     {
+      "k": "slot",
+      "rgb": "ffffff"
+     }
+    ],
+    [
+     5,
+     8,
+     "White + red",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     9,
+     12,
+     "Red",
+     {
+      "k": "slot",
+      "rgb": "ff0000"
+     }
+    ],
+    [
+     13,
+     17,
+     "Red + orange",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     18,
+     21,
+     "Orange",
+     {
+      "k": "slot",
+      "rgb": "ff7f00"
+     }
+    ],
+    [
+     22,
+     25,
+     "Orange + aquamarine",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     26,
+     29,
+     "Aquamarine",
+     {
+      "k": "slot",
+      "rgb": "7fffd4"
+     }
+    ],
+    [
+     30,
+     34,
+     "Aquamarine + dark green",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     35,
+     38,
+     "Dark green",
+     {
+      "k": "slot",
+      "rgb": "007800"
+     }
+    ],
+    [
+     39,
+     42,
+     "Dark green + green",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     43,
+     46,
+     "Green",
+     {
+      "k": "slot",
+      "rgb": "00ff00"
+     }
+    ],
+    [
+     47,
+     51,
+     "Green + lavender",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     52,
+     55,
+     "Lavender",
+     {
+      "k": "slot",
+      "rgb": "b57edc"
+     }
+    ],
+    [
+     56,
+     59,
+     "Lavender + pink",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     60,
+     63,
+     "Pink",
+     {
+      "k": "slot",
+      "rgb": "ff69b4"
+     }
+    ],
+    [
+     64,
+     68,
+     "Pink + yellow",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     69,
+     72,
+     "Yellow",
+     {
+      "k": "slot",
+      "rgb": "ffff00"
+     }
+    ],
+    [
+     73,
+     76,
+     "Yellow + magenta",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     77,
+     81,
+     "Magenta",
+     {
+      "k": "slot",
+      "rgb": "ff00ff"
+     }
+    ],
+    [
+     82,
+     85,
+     "Magenta + cyan",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     86,
+     89,
+     "Cyan",
+     {
+      "k": "slot",
+      "rgb": "00ffff"
+     }
+    ],
+    [
+     90,
+     93,
+     "Cyan + CTO 2",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     94,
+     98,
+     "CTO 2",
+     {
+      "k": "slot",
+      "rgb": "ffb46b"
+     }
+    ],
+    [
+     99,
+     102,
+     "CTO 2 + CTO 1",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     103,
+     106,
+     "CTO 1",
+     {
+      "k": "slot",
+      "rgb": "ffd2a1"
+     }
+    ],
+    [
+     107,
+     110,
+     "CTO 1 + CTB",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     111,
+     115,
+     "CTB",
+     {
+      "k": "slot",
+      "rgb": "c9e2ff"
+     }
+    ],
+    [
+     116,
+     119,
+     "CTB + dark blue",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     120,
+     123,
+     "Dark blue",
+     {
+      "k": "slot",
+      "rgb": "0000c8"
+     }
+    ],
+    [
+     124,
+     127,
+     "Dark blue + white",
+     {
+      "k": "split"
+     }
+    ],
+    [
+     128,
+     191,
+     "Rotation counterclockwise, fast to slow",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     192,
+     255,
+     "Rotation clockwise, slow to fast",
+     {
+      "k": "rotate"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     3,
+     "Closed",
+     {
+      "k": "closed"
+     }
+    ],
+    [
+     4,
+     103,
+     "Strobe slow to fast",
+     {
+      "k": "strobe"
+     }
+    ],
+    [
+     104,
+     107,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     108,
+     157,
+     "Pulse, fast off, slow open",
+     {
+      "k": "pulse"
+     }
+    ],
+    [
+     158,
+     207,
+     "Pulse, fast open, slow off",
+     {
+      "k": "pulse"
+     }
+    ],
+    [
+     208,
+     212,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     213,
+     251,
+     "Random strobe slow to fast",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     252,
+     255,
+     "Open",
+     {
+      "k": "open"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     3,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     4,
+     7,
+     "Gobo 1",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     8,
+     11,
+     "Gobo 2",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     12,
+     15,
+     "Gobo 3",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     16,
+     19,
+     "Gobo 4",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     20,
+     23,
+     "Gobo 5",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     24,
+     27,
+     "Gobo 6",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     28,
+     31,
+     "Gobo 7",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     32,
+     35,
+     "Gobo 8",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     36,
+     39,
+     "Gobo 9",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     40,
+     43,
+     "Gobo 10",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     44,
+     47,
+     "Gobo 11",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     48,
+     51,
+     "Gobo 12",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     52,
+     55,
+     "Gobo 13",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     56,
+     59,
+     "Gobo 14",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     60,
+     73,
+     "Gobo 1 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     74,
+     87,
+     "Gobo 2 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     88,
+     101,
+     "Gobo 3 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     102,
+     115,
+     "Gobo 4 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     116,
+     129,
+     "Gobo 5 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     130,
+     143,
+     "Gobo 6 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     144,
+     157,
+     "Gobo 7 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     158,
+     171,
+     "Gobo 8 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     172,
+     185,
+     "Gobo 9 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     186,
+     199,
+     "Gobo 10 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     200,
+     213,
+     "Gobo 11 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     214,
+     227,
+     "Gobo 12 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     228,
+     241,
+     "Gobo 13 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     242,
+     255,
+     "Gobo 14 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     3,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     4,
+     7,
+     "Gobo 1",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     8,
+     11,
+     "Gobo 2",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     12,
+     15,
+     "Gobo 3",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     16,
+     19,
+     "Gobo 4",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     20,
+     23,
+     "Gobo 5",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     24,
+     27,
+     "Gobo 6",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     28,
+     31,
+     "Gobo 7",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     32,
+     35,
+     "Gobo 8",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     36,
+     39,
+     "Gobo 9",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     40,
+     43,
+     "Gobo 10",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     44,
+     47,
+     "Gobo 11",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     48,
+     51,
+     "Gobo 12",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     52,
+     55,
+     "Gobo 13",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     56,
+     59,
+     "Gobo 14",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     60,
+     69,
+     "Gobo 1 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     70,
+     79,
+     "Gobo 2 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     80,
+     89,
+     "Gobo 3 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     90,
+     99,
+     "Gobo 4 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     100,
+     109,
+     "Gobo 5 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     110,
+     119,
+     "Gobo 6 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     120,
+     129,
+     "Gobo 7 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     130,
+     139,
+     "Gobo 8 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     140,
+     149,
+     "Gobo 9 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     150,
+     159,
+     "Gobo 10 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     160,
+     169,
+     "Gobo 11 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     170,
+     179,
+     "Gobo 12 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     180,
+     189,
+     "Gobo 13 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     190,
+     199,
+     "Gobo 14 shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     200,
+     225,
+     "Rotation fast to slow",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     226,
+     229,
+     "Rotation stop",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     230,
+     255,
+     "Rotation slow to fast",
+     {
+      "k": "rotate"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     63,
+     "No prism",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     64,
+     127,
+     "Prism 1",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     128,
+     191,
+     "Prism 2",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     192,
+     255,
+     "Prism 1 + 2",
+     {
+      "k": "slot"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     0,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     1,
+     63,
+     "Position 0 to 180 degrees"
+    ],
+    [
+     64,
+     127,
+     "Rotation counterclockwise, fast to slow",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     128,
+     191,
+     "Rotation clockwise, slow to fast",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     192,
+     207,
+     "90 degrees back and forth, slow to fast",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     208,
+     223,
+     "180 degrees back and forth, slow to fast",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     224,
+     239,
+     "270 degrees back and forth, slow to fast",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     240,
+     255,
+     "360 degrees back and forth, slow to fast",
+     {
+      "k": "rotate"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     15,
+     "No prism macro",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     16,
+     55,
+     "8 prism in and out, fast to slow",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     56,
+     95,
+     "16 prism in and out, fast to slow",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     96,
+     135,
+     "8 and 16 prism together, fast to slow",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     136,
+     175,
+     "8 prism, then 16 prism, fast to slow",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     176,
+     215,
+     "16 prism, then 8 prism, fast to slow",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     216,
+     255,
+     "8 and 16 prism in turn, fast to slow",
+     {
+      "k": "auto"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     25,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     26,
+     30,
+     "Effects reset",
+     {
+      "k": "reset"
+     }
+    ],
+    [
+     31,
+     35,
+     "Pan/tilt reset",
+     {
+      "k": "reset"
+     }
+    ],
+    [
+     36,
+     40,
+     "Complete reset",
+     {
+      "k": "reset"
+     }
+    ],
+    [
+     41,
+     180,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     181,
+     200,
+     "Lamp off",
+     {
+      "k": "lampoff"
+     }
+    ],
+    [
+     201,
+     220,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     221,
+     255,
+     "Lamp on",
+     {
+      "k": "lampon"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     25,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     26,
+     76,
+     "Effects reset",
+     {
+      "k": "reset"
+     }
+    ],
+    [
+     77,
+     127,
+     "Pan/tilt reset",
+     {
+      "k": "reset"
+     }
+    ],
+    [
+     128,
+     255,
+     "Complete reset",
+     {
+      "k": "reset"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     25,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     26,
+     100,
+     "Lamp off",
+     {
+      "k": "lampoff"
+     }
+    ],
+    [
+     101,
+     255,
+     "Lamp on",
+     {
+      "k": "lampon"
+     }
+    ]
+   ]
+  ],
+  "phys": {
+   "beam": [
+    0,
+    2.3
+   ],
+   "bulb": "Osram Sirius HRI 330W XL",
+   "kelvin": 7500,
+   "pan": 540,
+   "tilt": 250,
+   "power": 450,
+   "size": [
+    380,
+    529,
+    280
+   ],
+   "weight": 18.8
+  },
+  "modes": [
+   {
+    "name": "14 CH",
+    "channels": 14,
+    "cells": 1,
+    "attrs": [
+     "Color1",
+     "Shutter1",
+     "Dimmer",
+     "Gobo1",
+     "Prism1",
+     "Prism1PosRotate",
+     "Effects1",
+     "Frost1",
+     "Focus1",
+     "Pan",
+     "Pan.fine",
+     "Tilt",
+     "Tilt.fine",
+     "Control1"
+    ],
+    "ranges": [
+     0,
+     1,
+     null,
+     2,
+     4,
+     5,
+     6,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     7
+    ],
+    "defaults": {
+     "Shutter1": 65280
+    }
+   },
+   {
+    "name": "16 CH",
+    "channels": 16,
+    "cells": 1,
+    "attrs": [
+     "Color1",
+     "Shutter1",
+     "Dimmer",
+     "Gobo1",
+     "Prism1",
+     "Prism1PosRotate",
+     "Effects1",
+     "Frost1",
+     "Focus1",
+     "Pan",
+     "Pan.fine",
+     "Tilt",
+     "Tilt.fine",
+     "",
+     "Control1",
+     "Control2"
+    ],
+    "ranges": [
+     0,
+     1,
+     null,
+     2,
+     4,
+     5,
+     6,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     8,
+     9
+    ],
+    "defaults": {
+     "Shutter1": 65280
+    }
+   },
+   {
+    "name": "16 CH PLUS",
+    "channels": 16,
+    "cells": 1,
+    "attrs": [
+     "Color1",
+     "Shutter1",
+     "Dimmer",
+     "Gobo1",
+     "Prism1",
+     "Prism1PosRotate",
+     "Effects1",
+     "Frost1",
+     "Focus1",
+     "Pan",
+     "Pan.fine",
+     "Tilt",
+     "Tilt.fine",
+     "",
+     "Control1",
+     "Control2"
+    ],
+    "ranges": [
+     0,
+     1,
+     null,
+     3,
+     4,
+     5,
+     6,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     8,
+     9
+    ],
+    "defaults": {
+     "Shutter1": 65280
+    }
+   }
+  ]
+ },
+ "clf--hera": {
+  "kind": "Color Changer",
+  "maker": "CLF",
+  "model": "Hera",
+  "source": "ofl",
+  "ver": 20261228,
+  "phys": {
+   "beam": [
+    30,
+    30
+   ],
+   "bulb": "12x RGBWAUV LEDs",
+   "power": 105,
+   "size": [
+    260,
+    290,
+    180
+   ],
+   "weight": 3.8
+  },
+  "ranges": [
+   [
+    [
+     0,
+     19,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     20,
+     24,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     25,
+     64,
+     "Strobe fast to slow",
+     {
+      "k": "strobe"
+     }
+    ],
+    [
+     65,
+     69,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     70,
+     84,
+     "Opening pulse fast to slow",
+     {
+      "k": "rampup"
+     }
+    ],
+    [
+     85,
+     89,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     90,
+     104,
+     "Closing pulse fast to slow",
+     {
+      "k": "rampdown"
+     }
+    ],
+    [
+     105,
+     109,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     110,
+     124,
+     "Random strobe fast to slow",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     125,
+     129,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     130,
+     144,
+     "Random opening pulse fast to slow",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     145,
+     149,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     150,
+     164,
+     "Random closing pulse fast to slow",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     165,
+     169,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     170,
+     184,
+     "Burst pulse fast to slow",
+     {
+      "k": "strobe"
+     }
+    ],
+    [
+     185,
+     189,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     190,
+     204,
+     "Random burst pulse fast to slow",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     205,
+     209,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     210,
+     224,
+     "Sine wave fast to slow",
+     {
+      "k": "pulse"
+     }
+    ],
+    [
+     225,
+     229,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     230,
+     244,
+     "Burst fast to slow",
+     {
+      "k": "strobe"
+     }
+    ],
+    [
+     245,
+     255,
+     "Open",
+     {
+      "k": "open"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     9,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     10,
+     255,
+     "10000 K to 2500 K"
+    ]
+   ],
+   [
+    [
+     0,
+     9,
+     "No effect",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     10,
+     255,
+     "Colour wheel effect"
+    ]
+   ],
+   [
+    [
+     0,
+     4,
+     "No effect",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     5,
+     255,
+     "Colour wheel effect"
+    ]
+   ],
+   [
+    [
+     0,
+     9,
+     "No program",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     10,
+     19,
+     "Auto program 1",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     20,
+     29,
+     "Auto program 2",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     30,
+     39,
+     "Auto program 3",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     40,
+     49,
+     "Auto program 4",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     50,
+     59,
+     "Auto program 5",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     60,
+     69,
+     "Auto program 6",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     70,
+     79,
+     "Auto program 7",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     80,
+     89,
+     "Auto program 8",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     90,
+     99,
+     "Auto program 9",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     100,
+     109,
+     "Auto program 10 (1 to 10 in turn)",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     110,
+     119,
+     "Custom program 1",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     120,
+     129,
+     "Custom program 2",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     130,
+     139,
+     "Custom program 3",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     140,
+     149,
+     "Custom program 4",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     150,
+     159,
+     "Custom program 5",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     160,
+     169,
+     "Custom program 6",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     170,
+     179,
+     "Custom program 7",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     180,
+     189,
+     "Custom program 8",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     190,
+     199,
+     "Custom program 9",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     200,
+     255,
+     "Custom program 10",
+     {
+      "k": "auto"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     0,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     1,
+     255,
+     "Auto speed or dimmer speed"
+    ]
+   ],
+   [
+    [
+     0,
+     94,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     95,
+     99,
+     "Manual calibration (hold 3 s)"
+    ],
+    [
+     100,
+     104,
+     "Raw colour (hold 3 s)"
+    ],
+    [
+     105,
+     109,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     110,
+     114,
+     "Normal dimming (hold 3 s)"
+    ],
+    [
+     115,
+     119,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     120,
+     124,
+     "Smooth dimming (hold 3 s)"
+    ],
+    [
+     125,
+     129,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     130,
+     134,
+     "600 Hz refresh rate (hold 3 s)"
+    ],
+    [
+     135,
+     139,
+     "1200 Hz refresh rate (hold 3 s)"
+    ],
+    [
+     140,
+     144,
+     "2400 Hz refresh rate (hold 3 s)"
+    ],
+    [
+     145,
+     149,
+     "4800 Hz refresh rate (hold 3 s)"
+    ],
+    [
+     150,
+     154,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     155,
+     159,
+     "Wireless DMX on (hold 3 s)"
+    ],
+    [
+     160,
+     164,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     165,
+     169,
+     "Wireless DMX off (hold 3 s)"
+    ],
+    [
+     170,
+     174,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     175,
+     179,
+     "Wireless DMX reset (hold 3 s)",
+     {
+      "k": "reset"
+     }
+    ],
+    [
+     180,
+     249,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     250,
+     255,
+     "Illuminate display"
+    ]
+   ]
+  ],
+  "modes": [
+   {
+    "name": "4-channel",
+    "channels": 4,
+    "cells": 1,
+    "attrs": [
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W"
+    ]
+   },
+   {
+    "name": "5-channel",
+    "channels": 5,
+    "cells": 1,
+    "attrs": [
+     "Dimmer",
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W"
+    ]
+   },
+   {
+    "name": "6-channel",
+    "channels": 6,
+    "cells": 1,
+    "attrs": [
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W",
+     "ColorAdd_RY",
+     "ColorAdd_UV"
+    ]
+   },
+   {
+    "name": "7-channel",
+    "channels": 7,
+    "cells": 1,
+    "attrs": [
+     "Dimmer",
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W",
+     "ColorAdd_RY",
+     "ColorAdd_UV"
+    ]
+   },
+   {
+    "name": "8-channel",
+    "channels": 8,
+    "cells": 1,
+    "attrs": [
+     "Dimmer",
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W",
+     "ColorAdd_RY",
+     "ColorAdd_UV",
+     "Shutter1"
+    ],
+    "ranges": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     0
+    ],
+    "defaults": {
+     "Shutter1": 5120
+    }
+   },
+   {
+    "name": "11-channel",
+    "channels": 11,
+    "cells": 1,
+    "attrs": [
+     "Dimmer",
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W",
+     "Shutter1",
+     "CTO",
+     "Effects1",
+     "Effects2",
+     "Function",
+     "Control1"
+    ],
+    "ranges": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     0,
+     1,
+     2,
+     4,
+     5,
+     6
+    ],
+    "defaults": {
+     "Shutter1": 5120
+    }
+   },
+   {
+    "name": "13-channel",
+    "channels": 13,
+    "cells": 1,
+    "attrs": [
+     "Dimmer",
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W",
+     "ColorAdd_RY",
+     "ColorAdd_UV",
+     "Shutter1",
+     "CTO",
+     "Effects1",
+     "Effects2",
+     "Function",
+     "Control1"
+    ],
+    "ranges": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     0,
+     1,
+     3,
+     4,
+     5,
+     6
+    ],
+    "defaults": {
+     "Shutter1": 5120
+    }
+   },
+   {
+    "name": "HSV",
+    "channels": 3,
+    "cells": 1,
+    "attrs": [
+     "HSB_Hue",
+     "HSB_Saturation",
+     "Dimmer"
+    ]
+   },
+   {
+    "name": "HSI",
+    "channels": 3,
+    "cells": 1,
+    "attrs": [
+     "HSB_Hue",
+     "HSB_Saturation",
+     "Dimmer"
+    ]
+   }
+  ]
+ },
+ "clf--yara": {
+  "kind": "Color Changer",
+  "maker": "CLF",
+  "model": "Yara",
+  "source": "dled",
+  "ver": 20261228,
+  "phys": {
+   "beam": [
+    15,
+    15
+   ],
+   "bulb": "14x RGBW LEDs",
+   "power": 105,
+   "size": [
+    259,
+    290,
+    179
+   ],
+   "weight": 3.8
+  },
+  "ranges": [
+   [
+    [
+     0,
+     24,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     25,
+     64,
+     "Strobe fast to slow",
+     {
+      "k": "strobe"
+     }
+    ],
+    [
+     65,
+     69,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     70,
+     84,
+     "Opening pulse fast to slow",
+     {
+      "k": "rampup"
+     }
+    ],
+    [
+     85,
+     89,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     90,
+     104,
+     "Closing pulse fast to slow",
+     {
+      "k": "rampdown"
+     }
+    ],
+    [
+     105,
+     109,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     110,
+     124,
+     "Random strobe fast to slow",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     125,
+     129,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     130,
+     144,
+     "Random opening pulse fast to slow",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     145,
+     149,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     150,
+     164,
+     "Random closing pulse fast to slow",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     165,
+     169,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     170,
+     184,
+     "Burst pulse fast to slow",
+     {
+      "k": "strobe"
+     }
+    ],
+    [
+     185,
+     189,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     190,
+     204,
+     "Random burst pulse fast to slow",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     205,
+     209,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     210,
+     224,
+     "Sine wave fast to slow",
+     {
+      "k": "pulse"
+     }
+    ],
+    [
+     225,
+     229,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     230,
+     244,
+     "Burst fast to slow",
+     {
+      "k": "strobe"
+     }
+    ],
+    [
+     245,
+     255,
+     "Open",
+     {
+      "k": "open"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     9,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     10,
+     255,
+     "8000 K to 2000 K"
+    ]
+   ],
+   [
+    [
+     0,
+     4,
+     "No effect",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     5,
+     255,
+     "Colour wheel effect"
+    ]
+   ],
+   [
+    [
+     0,
+     9,
+     "No program",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     10,
+     19,
+     "Auto program 1",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     20,
+     29,
+     "Auto program 2",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     30,
+     39,
+     "Auto program 3",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     40,
+     49,
+     "Auto program 4",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     50,
+     59,
+     "Auto program 5",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     60,
+     69,
+     "Auto program 6",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     70,
+     79,
+     "Auto program 7",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     80,
+     89,
+     "Auto program 8",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     90,
+     99,
+     "Auto program 9",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     100,
+     109,
+     "Auto program 10 (1 to 10 in turn)",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     110,
+     119,
+     "Custom program 1",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     120,
+     129,
+     "Custom program 2",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     130,
+     139,
+     "Custom program 3",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     140,
+     149,
+     "Custom program 4",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     150,
+     159,
+     "Custom program 5",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     160,
+     169,
+     "Custom program 6",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     170,
+     179,
+     "Custom program 7",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     180,
+     189,
+     "Custom program 8",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     190,
+     199,
+     "Custom program 9",
+     {
+      "k": "auto"
+     }
+    ],
+    [
+     200,
+     255,
+     "Custom program 10",
+     {
+      "k": "auto"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     0,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     1,
+     255,
+     "Auto speed or dimmer speed"
+    ]
+   ],
+   [
+    [
+     0,
+     94,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     95,
+     99,
+     "Manual calibration (hold 3 s)"
+    ],
+    [
+     100,
+     104,
+     "Raw colour (hold 3 s)"
+    ],
+    [
+     105,
+     109,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     110,
+     114,
+     "Normal dimming (hold 3 s)"
+    ],
+    [
+     115,
+     119,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     120,
+     124,
+     "Smooth dimming (hold 3 s)"
+    ],
+    [
+     125,
+     129,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     130,
+     134,
+     "600 Hz refresh rate (hold 3 s)"
+    ],
+    [
+     135,
+     139,
+     "1200 Hz refresh rate (hold 3 s)"
+    ],
+    [
+     140,
+     144,
+     "2400 Hz refresh rate (hold 3 s)"
+    ],
+    [
+     145,
+     149,
+     "4800 Hz refresh rate (hold 3 s)"
+    ],
+    [
+     150,
+     249,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     250,
+     255,
+     "Illuminate display"
+    ]
+   ]
+  ],
+  "modes": [
+   {
+    "name": "4 CH",
+    "channels": 4,
+    "cells": 1,
+    "attrs": [
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W"
+    ]
+   },
+   {
+    "name": "6 CH",
+    "channels": 6,
+    "cells": 1,
+    "attrs": [
+     "Dimmer",
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W",
+     "Shutter1"
+    ],
+    "ranges": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     0
+    ]
+   },
+   {
+    "name": "7 CH",
+    "channels": 7,
+    "cells": 1,
+    "attrs": [
+     "Dimmer",
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W",
+     "Shutter1",
+     "CTO"
+    ],
+    "ranges": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     0,
+     1
+    ]
+   },
+   {
+    "name": "11 CH",
+    "channels": 11,
+    "cells": 1,
+    "attrs": [
+     "Dimmer",
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W",
+     "Shutter1",
+     "CTO",
+     "Effects1",
+     "Effects2",
+     "Function",
+     "Control1"
+    ],
+    "ranges": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "name": "HSV",
+    "channels": 3,
+    "cells": 1,
+    "attrs": [
+     "HSB_Hue",
+     "HSB_Saturation",
+     "Dimmer"
+    ]
+   },
+   {
+    "name": "HSI",
+    "channels": 3,
+    "cells": 1,
+    "attrs": [
+     "HSB_Hue",
+     "HSB_Saturation",
+     "Dimmer"
+    ]
+   }
+  ]
+ },
+ "martin--rush-mh6-wash": {
+  "kind": "Moving Head",
+  "maker": "Martin",
+  "model": "Rush MH6 Wash",
+  "source": "qlcplus",
+  "ver": 20261228,
+  "phys": {
+   "beam": [
+    10,
+    60
+   ],
+   "bulb": "12x 10W RGBW LEDs",
+   "pan": 540,
+   "tilt": 220,
+   "power": 155,
+   "size": [
+    290,
+    360,
+    189
+   ],
+   "weight": 7.1
+  },
+  "ranges": [
+   [
+    [
+     0,
+     7,
+     "Closed",
+     {
+      "k": "closed"
+     }
+    ],
+    [
+     8,
+     15,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     16,
+     131,
+     "Strobe slow to fast",
+     {
+      "k": "strobe"
+     }
+    ],
+    [
+     132,
+     139,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     140,
+     181,
+     "Pulse, fast close, slow open",
+     {
+      "k": "pulse"
+     }
+    ],
+    [
+     182,
+     189,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     190,
+     231,
+     "Pulse, fast open, slow close",
+     {
+      "k": "pulse"
+     }
+    ],
+    [
+     232,
+     239,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     240,
+     247,
+     "Random strobe",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     248,
+     255,
+     "Open",
+     {
+      "k": "open"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     10,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     11,
+     15,
+     "Colour 1",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     16,
+     20,
+     "Colour 2",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     21,
+     25,
+     "Colour 3",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     26,
+     30,
+     "Colour 4",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     31,
+     35,
+     "Colour 5",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     36,
+     40,
+     "Colour 6",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     41,
+     45,
+     "Colour 7",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     46,
+     50,
+     "Colour 8",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     51,
+     55,
+     "Colour 9",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     56,
+     60,
+     "Colour 10",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     61,
+     65,
+     "Colour 11",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     66,
+     70,
+     "Colour 12",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     71,
+     75,
+     "Colour 13",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     76,
+     80,
+     "Colour 14",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     81,
+     85,
+     "Colour 15",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     86,
+     90,
+     "Colour 16",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     91,
+     95,
+     "Colour 17",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     96,
+     100,
+     "Colour 18",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     101,
+     105,
+     "Colour 19",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     106,
+     110,
+     "Colour 20",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     111,
+     115,
+     "Colour 21",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     116,
+     120,
+     "Colour 22",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     121,
+     125,
+     "Colour 23",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     126,
+     130,
+     "Colour 24",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     131,
+     135,
+     "Colour 25",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     136,
+     140,
+     "Colour 26",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     141,
+     145,
+     "Colour 27",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     146,
+     150,
+     "Colour 28",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     151,
+     155,
+     "Colour 29",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     156,
+     160,
+     "Colour 30",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     161,
+     165,
+     "Colour 31",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     166,
+     170,
+     "Colour 32",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     171,
+     175,
+     "Colour 33",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     176,
+     180,
+     "Colour 34",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     181,
+     185,
+     "Colour 35",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     186,
+     190,
+     "Colour 36",
+     {
+      "k": "slot"
+     }
+    ],
+    [
+     191,
+     192,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     193,
+     214,
+     "Scroll ascending, fast to slow",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     215,
+     221,
+     "Scroll stop",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     222,
+     243,
+     "Scroll descending, slow to fast",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     244,
+     247,
+     "Random colours fast",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     248,
+     251,
+     "Random colours medium",
+     {
+      "k": "random"
+     }
+    ],
+    [
+     252,
+     255,
+     "Random colours slow",
+     {
+      "k": "random"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     9,
+     "No function (calibration off)",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     10,
+     14,
+     "Reset fixture",
+     {
+      "k": "reset"
+     }
+    ],
+    [
+     15,
+     54,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     55,
+     59,
+     "Enable calibration"
+    ],
+    [
+     60,
+     74,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     75,
+     79,
+     "Pan/tilt speed normal"
+    ],
+    [
+     80,
+     89,
+     "Pan/tilt speed fast (default)"
+    ],
+    [
+     90,
+     94,
+     "Pan/tilt speed slow"
+    ],
+    [
+     95,
+     144,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     145,
+     149,
+     "Pan/tilt blackout on"
+    ],
+    [
+     150,
+     154,
+     "Pan/tilt blackout off"
+    ],
+    [
+     155,
+     159,
+     "Illuminate display"
+    ],
+    [
+     160,
+     164,
+     "Display illumination off"
+    ],
+    [
+     165,
+     229,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     230,
+     234,
+     "Store zoom calibration"
+    ],
+    [
+     235,
+     239,
+     "Store pan calibration"
+    ],
+    [
+     240,
+     244,
+     "Store tilt calibration"
+    ],
+    [
+     245,
+     249,
+     "Reset all calibrations",
+     {
+      "k": "reset"
+     }
+    ],
+    [
+     250,
+     255,
+     "No function",
+     {
+      "k": "none"
+     }
+    ]
+   ]
+  ],
+  "modes": [
+   {
+    "name": "Standard",
+    "channels": 14,
+    "cells": 1,
+    "attrs": [
+     "Shutter1",
+     "Dimmer",
+     "Dimmer.fine",
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorAdd_W",
+     "Color1",
+     "Zoom",
+     "Pan",
+     "Pan.fine",
+     "Tilt",
+     "Tilt.fine",
+     "Control1"
+    ],
+    "ranges": [
+     0,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     1,
+     null,
+     null,
+     null,
+     null,
+     null,
+     2
+    ],
+    "defaults": {
+     "Shutter1": 3072,
+     "Zoom": 32768
+    }
+   }
+  ]
  }
 }
