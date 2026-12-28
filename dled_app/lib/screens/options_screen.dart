@@ -139,6 +139,17 @@ class _OptionsScreenState extends State<OptionsScreen> {
     if (mounted) setState(() => _note = r.ok ? '' : '${r.code}${r.field.isNotEmpty ? ': ${r.field}' : ''}');
   }
 
+  Future<void> _setPin() async {
+    final n = await _ask('BOX PIN (EMPTY: NONE)', '');
+    if (n == null) return;
+    if (n.length > 12) {
+      if (mounted) setState(() => _note = 'at most 12 characters');
+      return;
+    }
+    await _do(c.command({'t': 'box', 'do': 'pin', 'pin': n}));
+    if (n.isNotEmpty) await c.unlock(n);
+  }
+
   static String _date(Object? epoch) {
     if (epoch is! num || epoch <= 0) return '';
     final d = DateTime.fromMillisecondsSinceEpoch(epoch.toInt() * 1000);
@@ -643,14 +654,6 @@ class _OptionsScreenState extends State<OptionsScreen> {
                         onOk: (dhcp, ip, mask) => _do(c.set('box', {'dhcp': dhcp, 'ip': ip, 'mask': mask})),
                       ),
                     )),
-            if (!c.isLocal)
-            fnButton('PIN', () async {
-              final n = await _ask('PIN FOR PATCH AND OPTIONS (EMPTY: NONE)', '');
-              if (n != null) {
-                await _do(c.command({'t': 'box', 'do': 'pin', 'pin': n}));
-                if (n.isNotEmpty) await c.unlock(n);
-              }
-            }),
             fnButton('PALETTE\nTIMER', () async {
               final n = await _ask('RANDOM PALETTE: SECONDS (1-255)', '${b['randomSecs'] ?? 5}');
               final v = int.tryParse(n ?? '');
@@ -1141,6 +1144,13 @@ class _OptionsScreenState extends State<OptionsScreen> {
                 ? 'END USER: PLAYBACK with only the buttons to play. Hold OPTIONS there, then the PIN, to come back.'
                 : 'END USER: PLAYBACK with only the buttons to play. Hold OPTIONS there to come back; no PIN is set, so anyone can.'),
           ]),
+          if (!c.isLocal) // the box's, not this device's; here because END USER needs it
+            optSetting('PIN', [
+              AppButton(c.state.get('box/pinSet') == true ? 'CHANGE PIN' : 'SET PIN', width: 110, height: 40, onTap: _setPin),
+              optNote(c.state.get('box/pinSet') == true
+                  ? 'one PIN for the box: every device asks it for PATCH, OPTIONS and to leave END USER; leave it empty for none'
+                  : 'no PIN; one PIN counts for the box, on every device: for PATCH, OPTIONS and to leave END USER'),
+            ]),
           ValueListenableBuilder(
             valueListenable: appUpdate,
             builder: (_, u, _) => u == null

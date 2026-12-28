@@ -55,6 +55,7 @@
 #include "node_hub.h"
 #include "shows.h"
 #include "fixlib.h"
+#include "flash_pace.h"
 #include "updater.h"
 
 // Memory the show and the messages can use: internal RAM, plus PSRAM where
@@ -126,8 +127,10 @@ static void feedWdt() {
 }
 // Between the library's steps (FixLib::idle): fed, and the other tasks run
 // (async_tcp, which adds, is above the idle task and the loop).
+static volatile uint32_t libBeat = 0;  // the last such step (guardTask)
 static void libIdle() {
   feedWdt();
+  libBeat = millis();
   vTaskDelay(1);
 }
 
@@ -400,7 +403,28 @@ static int clockTz = 0;        // minutes east of UTC  // box IDENTIFY: live/ide
 #ifndef DLED_OTA_PASSWORD
 #define DLED_OTA_PASSWORD ""
 #endif
-static bool wwwFailed = false;
+// A web app file on its way in (POST /api/www): one open file and whole
+// sectors. Opened again for every packet, LittleFS copied the last sector
+// and looked for a free one each time: 10 s for 100 KB, the lights still for
+// up to 0.8 s at a time (2026-12-28).
+struct WwwUp {
+  bool ok = false;
+  File f;
+  size_t have = 0;
+  uint8_t buf[4096];
+  void add(const uint8_t *d, size_t n) {
+    while (ok && n) {
+      size_t k = std::min(n, sizeof buf - have);
+      memcpy(buf + have, d, k);
+      have += k, d += k, n -= k;
+      if (have == sizeof buf) flush();
+    }
+  }
+  void flush() {
+    if (have && f.write(buf, have) != have) ok = false;
+    have = 0;
+  }
+};
 static volatile uint32_t frameCount = 0;  // GET /api/status
 static volatile uint32_t frameGapMax = 0;  // ms between two frames, the longest since the last /api/status
 // GET /api/status: how long a frame (tick + render) and a text command take, us (average of the last ~1 s, the most)
@@ -766,6 +790,7 @@ static void saveWhenQuiet(uint32_t now) {
   }
   if (now && (int32_t)(now - changedAt) < 2000) return;
   uint32_t t0 = millis();
+  FlashUrgent urgent;
   File f = LittleFS.open("/show.tmp", "w");
   size_t bytes = 0;
   int step = f ? 1 : 0;
@@ -835,6 +860,7 @@ static void saveLiveWhenQuiet(uint32_t now) {
   for (auto &kv : r.faders) d["faders"][std::to_string(kv.first)] = kv.second;
   for (auto &kv : r.knobs) d["knobs"][std::to_string(kv.first)] = kv.second;
   d["blackout"] = r.blackout;
+  FlashUrgent urgent;
   File f = LittleFS.open("/live.tmp", "w");
   bool ok = f && serializeJson(d, f) > 0;
   if (f) f.close();
@@ -1288,24 +1314,37 @@ static void setupServer() {
   server.on(
       "/api/www", HTTP_POST,
       [](AsyncWebServerRequest *req) {
+        WwwUp *w = (WwwUp *)req->_tempObject;
+        req->_tempObject = nullptr;
+        bool ok = true;
+        if (w) {
+          w->flush();
+          if (w->f) w->f.close();
+          ok = w->ok;
+          delete w;
+        }
         if (!httpPinOk(req)) return sendPinErr(req);
         if (req->hasParam("clear")) removeTree("/www");
-        req->send(wwwFailed ? 500 : 200, "application/json", "{}");
-        wwwFailed = false;
+        else if (!w) ok = false;  // no file came
+        req->send(ok ? 200 : 500, "application/json", "{}");
       },
       nullptr,
       [](AsyncWebServerRequest *req, uint8_t *data, size_t len, size_t index, size_t total) {
         if (index == 0) {  // the PIN first, as /update
-          if (!req->_tempObject) req->_tempObject = malloc(sizeof(bool));
-          if (req->_tempObject) *(bool *)req->_tempObject = httpPinOk(req);
+          if (!httpPinOk(req) || !req->hasParam("path")) return;
+          String p = req->getParam("path")->value();
+          if (p.indexOf("..") >= 0 || !p.startsWith("/")) return;
+          WwwUp *w = new (std::nothrow) WwwUp();
+          if (!w) return;
+          req->_tempObject = w;
+          req->onDisconnect([req] {
+            delete (WwwUp *)req->_tempObject;
+            req->_tempObject = nullptr;
+          });
+          w->f = LittleFS.open("/www" + p, "w", true);
+          w->ok = (bool)w->f;
         }
-        if (!req->_tempObject || !*(bool *)req->_tempObject) return;
-        if (!req->hasParam("path")) return;
-        String p = req->getParam("path")->value();
-        if (p.indexOf("..") >= 0 || !p.startsWith("/")) return;
-        File f = LittleFS.open("/www" + p, index == 0 ? "w" : "a", true);
-        if (!f || f.write(data, len) != len) wwwFailed = true;
-        if (f) f.close();
+        if (WwwUp *w = (WwwUp *)req->_tempObject) w->add(data, len);
       });
   // the DLED app's web build, when it is in LittleFS /www (its types:
   // getContentType; an unchanged file again: 304, by its ETag)
@@ -1470,7 +1509,11 @@ static void guardTask(void *) {
     uint32_t ip = htonl(INADDR_LOOPBACK);
     guardHttp = probeHttp(ip);
     guardUdp = probeDiscovery(ip);
-    httpBad = guardHttp.step ? httpBad + 1 : 0;
+    // a long job on the fixture library (an import, 1 MB at a time) keeps the
+    // web server's task: busy, not hung, as long as its steps go on. On
+    // 2026-12-27 this restarted a box that was loading its library.
+    bool libBusy = libBeat && millis() - libBeat < 10000;
+    httpBad = guardHttp.step && !libBusy ? httpBad + 1 : 0;
     udpBad = guardUdp.step ? udpBad + 1 : 0;
     if (httpBad < kBad && udpBad < kBad) {
       framesBefore = frames;
@@ -1789,6 +1832,7 @@ void loop() {
       dled::boxSettingsJson(*proto, d);
       serializeJson(d, out);
     }
+    FlashUrgent urgent;
     File f = LittleFS.open("/box.json", "w");
     if (f) {
       f.write((const uint8_t *)out.data(), out.size());
