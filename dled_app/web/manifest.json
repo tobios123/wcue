@@ -1,11 +1,11 @@
 {
-    "name": "dled_app",
-    "short_name": "dled_app",
+    "name": "WCUE LED",
+    "short_name": "WCUE LED",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "DLED (2.x): controls a DLED Box",
+    "description": "WCUE LED: controls a WCUE LED Box",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

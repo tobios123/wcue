@@ -15,6 +15,10 @@ const dledCyan = Color(0xFF29B6F6);
 
 const double _width = 16.5 + 38.6;
 
+/// True: the logo reads WCUE LED (the 2.x app sets it at its start); false:
+/// DLED (Classic).
+bool logoWcue = false;
+
 class DledLogo extends StatelessWidget {
   /// [fontSize]: the size of the text the logo stands in for; the logo is
   /// as high as its capitals.
@@ -25,6 +29,13 @@ class DledLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = fontSize * 0.75;
+    if (logoWcue) {
+      return Semantics(
+        label: 'WCUE LED',
+        excludeSemantics: true,
+        child: CustomPaint(size: Size(h * (_wcue + 38.6) / 16, h), painter: const _WcuePainter()),
+      );
+    }
     return Semantics(
       label: 'DLED',
       excludeSemantics: true,
@@ -73,6 +84,72 @@ Path _letters() {
   return p;
 }
 
+Paint _line(double width) => Paint()
+  ..color = dledCyan
+  ..style = PaintingStyle.stroke
+  ..strokeWidth = width
+  ..strokeCap = StrokeCap.round
+  ..strokeJoin = StrokeJoin.round;
+
+/// LED, cut into the stripes, from x = 0.
+void _led(Canvas canvas) {
+  final stripes = Path();
+  const step = (16 - _rowH) / (_rows - 1);
+  for (var i = 0; i < _rows; i++) {
+    stripes.addRect(Rect.fromLTWH(-0.5, i * step, 40, _rowH));
+  }
+  canvas.clipPath(stripes);
+  canvas.drawPath(_letters(), _line(2 * _h));
+}
+
+const double _wcue = 77; // where LED starts behind WCUE
+
+/// "WCUE" in solid round letters, the lamp's white dot in the C, then the
+/// striped LED.
+class _WcuePainter extends CustomPainter {
+  const _WcuePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.height / 16);
+    const w = 3.6, a = w / 2, b = 16 - a; // the line; its top and bottom
+    const r = Radius.circular(8 - a);
+    final p = Path()
+      // W
+      ..moveTo(a, a)
+      ..lineTo(5.6, b)
+      ..lineTo(10.2, 5)
+      ..lineTo(14.8, b)
+      ..lineTo(18.6, a)
+      // C
+      ..moveTo(36, a)
+      ..lineTo(31.5, a)
+      ..arcToPoint(const Offset(31.5, b), radius: r, clockwise: false)
+      ..lineTo(36, b)
+      // U
+      ..moveTo(42, a)
+      ..lineTo(42, b - 6)
+      ..arcToPoint(const Offset(54, b - 6), radius: const Radius.circular(6), clockwise: false)
+      ..lineTo(54, a)
+      // E
+      ..moveTo(69, a)
+      ..lineTo(60.5, a)
+      ..lineTo(60.5, b)
+      ..lineTo(69, b)
+      ..moveTo(60.5, 8)
+      ..lineTo(67.5, 8);
+    canvas.drawPath(p, _line(w));
+    canvas.drawCircle(const Offset(33, 8), 2, Paint()..color = Colors.white);
+    canvas.translate(_wcue, 0);
+    _led(canvas);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_WcuePainter oldDelegate) => false;
+}
+
 class _LogoPainter extends CustomPainter {
   const _LogoPainter();
 
@@ -95,22 +172,8 @@ class _LogoPainter extends CustomPainter {
     canvas.drawPath(mark, cyan);
     canvas.drawCircle(c, 1.7, Paint()..color = Colors.white);
 
-    // LED, cut into the stripes
-    final stripes = Path();
-    const step = (16 - _rowH) / (_rows - 1);
-    for (var i = 0; i < _rows; i++) {
-      stripes.addRect(Rect.fromLTWH(16, i * step, 40, _rowH));
-    }
-    canvas.clipPath(stripes);
     canvas.translate(16.5, 0);
-    canvas.drawPath(
-        _letters(),
-        Paint()
-          ..color = dledCyan
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2 * _h
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round);
+    _led(canvas);
     canvas.restore();
   }
 

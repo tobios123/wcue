@@ -237,14 +237,14 @@ class _OptionsScreenState extends State<OptionsScreen> {
           if (!c.isLocal)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-              child: Text('DLED box firmware ${c.state.get('box/fw') ?? ''}',
+              child: Text('WCUE LED box firmware ${c.state.get('box/fw') ?? ''}',
                   style: const TextStyle(color: Color(0xFF8A8A8A), fontSize: 14)),
             ),
         ]),
       ),
       const SizedBox(width: 8),
       FunctionColumn(
-        hint: 'IMPORT takes a DLED file or a Classic / LPU .show. BACKUP: ${c.isLocal ? 'this device' : 'the box'} with every show.',
+        hint: 'IMPORT takes a WCUE LED file or a Classic / LPU .show. BACKUP: ${c.isLocal ? 'this device' : 'the box'} with every show.',
         groups: [
           [
             fnButton('NEW', () async {
@@ -314,7 +314,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
           ? (notes.isEmpty ? '' : 'imported $file: ${notes.join('; ')}')
           : 'import: the box said $code');
     } catch (e) {
-      setState(() => _note = 'import: not a DLED show (.json) or a Classic show (.show)');
+      setState(() => _note = 'import: not a WCUE LED show (.json) or a Classic show (.show)');
     }
   }
 
@@ -480,7 +480,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
           OptList(rows: [
             OptRow(
               [
-                OptCell('${b['name'] ?? c.box['name'] ?? 'DLED Box'}', 4),
+                OptCell('${b['name'] ?? c.box['name'] ?? 'WCUE LED Box'}', 4),
                 OptCell(c.isLocal
                     ? 'in the app, no light output'
                     : '${c.host} (${b['dhcp'] == false ? 'static ${b['ip'] ?? ''}' : 'DHCP'})', 3),
@@ -508,8 +508,8 @@ class _OptionsScreenState extends State<OptionsScreen> {
             child: OptList(
               scroll: true,
               empty: optNote(c.isLocal
-                  ? 'DLED Nodes connect to a DLED Box: on THIS DEVICE a matrix is set up with its node "not yet connected".'
-                  : 'No DLED Nodes connected. NEW NODE: the installer puts the node firmware on an ESP32 over USB '
+                  ? 'WCUE LED nodes connect to a WCUE LED Box: on THIS DEVICE a matrix is set up with its node "not yet connected".'
+                  : 'No WCUE LED nodes connected. NEW NODE: the installer puts the node firmware on an ESP32 over USB '
                       'and sets its Wi-Fi. A node without Wi-Fi opens its own network "DLED-Node-..." to set it.'),
               rows: nodes.isEmpty
                   ? const []
@@ -554,7 +554,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
                 _progress.isNotEmpty
                     ? _progress
                     : node != null && !nodeOnline
-                        ? '${nodeName(_node!)} is offline: it keeps playing its last look on its own clock and picks up again when it is back. The DLED dot is orange while a node is offline.'
+                        ? '${nodeName(_node!)} is offline: it keeps playing its last look on its own clock and picks up again when it is back. The dot by the logo is orange while a node is offline.'
                         : 'IP settings take effect after a RESTART. UPDATE: a firmware.bin. WEB APP: the dled_web.zip that tools/build_www.py makes.',
                 style: TextStyle(color: _progress.isNotEmpty ? const Color(0xFFFFD740) : AppColors.header, fontSize: 12)),
           ),
@@ -894,7 +894,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
     if (bytes == null) return;
     try {
       final (code, _) = await c.api('PUT', '/api/backup', body: utf8.decode(bytes));
-      setState(() => _note = code == 200 ? '' : 'restore: not a DLED backup ($code)');
+      setState(() => _note = code == 200 ? '' : 'restore: not a WCUE LED backup ($code)');
     } catch (e) {
       setState(() => _note = 'restore: $e');
     }
@@ -1044,7 +1044,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
         ]),
       ]),
       const SizedBox(height: 6),
-      optNote('The mic is on the DLED Box (I2S). The PC box simulates 120 BPM with --sim-audio 1.'),
+      optNote('The mic is on the WCUE LED Box (I2S). The PC box simulates 120 BPM with --sim-audio 1.'),
     ]);
   }
 

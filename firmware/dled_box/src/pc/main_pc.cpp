@@ -393,7 +393,7 @@ void onHttp(int id, Conn &c) {
     }
   }
   httpReply(c, line.rfind("GET / ", 0) == 0 ? 200 : 404, "text/plain",
-            "DLED Box (PC build): the DLED app connects to ws://<this host>/ws\n");
+            "WCUE LED Box (PC build): the WCUE LED app connects to ws://<this host>/ws\n");
 }
 
 void onWsData(int id, Conn &c) {
@@ -513,7 +513,7 @@ int main(int argc, char **argv) {
     return 1;
   }
   dled::BoxInfo info;
-  info.name = "DLED Box (PC)";
+  info.name = "WCUE LED Box (PC)";
   info.fw = "2.0.0-dev";
   info.board = "PC";
   info.caps = {"dmx", "universes:4", "gdtf", "effects", "matrix", "audio", "lib"};
@@ -600,7 +600,7 @@ int main(int argc, char **argv) {
     ioctlsocket(disc, FIONBIO, &nb);
   }
   setsockopt(udp, SOL_SOCKET, SO_BROADCAST, (const char *)&yes, sizeof yes);
-  std::printf("DLED Box (PC build) on port %d: ws://localhost:%d/ws\n", port, port);
+  std::printf("WCUE LED Box (PC build) on port %d: ws://localhost:%d/ws\n", port, port);
   std::fflush(stdout);
 
   static uint8_t dmx[dled::kUniverses][512] = {};
@@ -651,7 +651,7 @@ int main(int argc, char **argv) {
         JsonDocument d;
         d["dled"] = 1;
         d["role"] = "box";
-        d["name"] = proto->state().get("box/name") | "DLED Box (PC)";
+        d["name"] = proto->state().get("box/name") | "WCUE LED Box (PC)";
         d["ip"] = ip;
         d["port"] = port;
         d["fw"] = "2.0.0-dev";

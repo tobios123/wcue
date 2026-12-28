@@ -78,7 +78,7 @@ class BoxClient extends ChangeNotifier {
       Future<BoxLink> Function()? localOpener,
       Future<(int, String)> Function(String method, String path, String? body)? localApi,
       this._boxApi,
-      this.clientName = 'DLED app',
+      this.clientName = 'WCUE LED app',
       this.appVersion = '2.0.0',
       this.silence = const Duration(seconds: 12)})
       : _opener = opener ?? WebSocketLink.open,

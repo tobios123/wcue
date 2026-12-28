@@ -37,7 +37,7 @@ Future<FoundBox?> pickBox() async {
   try {
     final m = await _channel.invokeMapMethod<String, dynamic>('pick');
     if (m == null || '${m['host'] ?? ''}'.isEmpty) return null;
-    return FoundBox('${m['name'] ?? 'DLED Box'}', '${m['host']}', (m['port'] as num?)?.toInt() ?? 80, '${m['fw'] ?? ''}', 'box');
+    return FoundBox('${m['name'] ?? 'WCUE LED Box'}', '${m['host']}', (m['port'] as num?)?.toInt() ?? 80, '${m['fw'] ?? ''}', 'box');
   } catch (_) {
     return null;
   }

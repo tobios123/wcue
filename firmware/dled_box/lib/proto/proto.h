@@ -42,7 +42,7 @@ struct Sink {
 };
 
 struct BoxInfo {
-  std::string name = "DLED Box", fw = "0.0.0", board = "-", mac = "";
+  std::string name = "WCUE LED Box", fw = "0.0.0", board = "-", mac = "";
   std::vector<std::string> caps = {"dmx", "universes:4", "gdtf"};
   // This start of the box (random): a client resumes only with the same one
   // (0: made from the clock).

@@ -158,7 +158,7 @@ class _MatrixScreenState extends State<MatrixScreen> {
                             constraints: const BoxConstraints(maxHeight: 330),
                             child: SingleChildScrollView(
                               child: OptList(
-                                empty: optNote('No matrices yet: ADD makes one (a pixel screen on a DLED Node).'),
+                                empty: optNote('No matrices yet: ADD makes one (a pixel screen on a WCUE LED node).'),
                                 rows: ids.isEmpty
                                     ? const []
                                     : [

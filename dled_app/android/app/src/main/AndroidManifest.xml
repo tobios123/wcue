@@ -7,7 +7,7 @@
     <!-- Android 17 (API 37): local network access (R2d) -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <application
-        android:label="DLED"
+        android:label="WCUE LED"
         android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

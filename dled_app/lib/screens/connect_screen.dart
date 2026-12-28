@@ -102,7 +102,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           const Padding(
                             padding: EdgeInsets.fromLTRB(12, 6, 8, 8),
-                            child: Text('DLED BOX', style: appHeader),
+                            child: Text('WCUE LED BOX', style: appHeader),
                           ),
                           AppPanel(
                             padding: const EdgeInsets.all(12),
@@ -139,10 +139,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
                                       padding: const EdgeInsets.all(8),
                                       child: Text(
                                           _looking
-                                              ? 'Looking for DLED Boxes ...'
+                                              ? 'Looking for WCUE LED Boxes ...'
                                               : _canPick
-                                                  ? 'No DLED Box answered: PICK shows the phone\'s own list, or type its address'
-                                                  : 'No DLED Box answered: FIND again, or type its address',
+                                                  ? 'No WCUE LED Box answered: PICK shows the phone\'s own list, or type its address'
+                                                  : 'No WCUE LED Box answered: FIND again, or type its address',
                                           style: const TextStyle(color: AppColors.header, fontSize: 12)),
                                     )
                                   : Column(children: [
@@ -174,7 +174,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                             if (_found.any((b) => b.role != 'box')) ...[
                               const Padding(
                                 padding: EdgeInsets.fromLTRB(12, 14, 8, 6),
-                                child: Text('NOT A DLED BOX', style: appHeader),
+                                child: Text('NOT A WCUE LED BOX', style: appHeader),
                               ),
                               AppPanel(
                                 padding: const EdgeInsets.all(6),
@@ -189,7 +189,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                                           child: Text('${b.name} (${b.address})',
                                               style: const TextStyle(color: AppColors.header, fontSize: 13)),
                                         ),
-                                        Text(b.role == 'node' ? 'a DLED Node: connect to its box' : b.role,
+                                        Text(b.role == 'node' ? 'a WCUE LED node: connect to its box' : b.role,
                                             style: const TextStyle(color: Color(0x80FFFFFF), fontSize: 11)),
                                       ]),
                                     ),

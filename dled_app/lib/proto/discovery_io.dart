@@ -43,7 +43,7 @@ Future<void> _udp(Duration time, void Function(FoundBox) add) async {
       try {
         final j = jsonDecode(utf8.decode(d.data));
         if (j is Map && j['dled'] != null) {
-          add(FoundBox('${j['name'] ?? 'DLED'}', '${j['ip'] ?? d.address.address}', (j['port'] as num?)?.toInt() ?? 80,
+          add(FoundBox('${j['name'] ?? 'WCUE LED Box'}', '${j['ip'] ?? d.address.address}', (j['port'] as num?)?.toInt() ?? 80,
               '${j['fw'] ?? ''}', '${j['role'] ?? 'box'}'));
         }
       } catch (_) {}

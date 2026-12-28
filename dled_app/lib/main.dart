@@ -5,6 +5,7 @@
 import 'package:dled_ui/design_scale.dart';
 import 'package:dled_ui/app_button.dart';
 import 'package:dled_ui/dialogs.dart';
+import 'package:dled_ui/dled_logo.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,6 +28,7 @@ import 'screens/playback_screen.dart';
 // to that box at once (a desktop shortcut per box; and for tests).
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
+  logoWcue = true;
   // the open fixture library's sources (assets/library/OPEN_LIBRARY.md), in
   // the app's licence page as Flutter lists every package's
   LicenseRegistry.addLicense(() async* {
@@ -122,7 +124,7 @@ class _DledAppState extends State<DledApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
         navigatorKey: _nav,
-        title: 'DLED',
+        title: 'WCUE LED',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1A1A2E), brightness: Brightness.dark),

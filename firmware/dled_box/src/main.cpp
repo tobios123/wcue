@@ -412,7 +412,7 @@ static struct { bool ok = true; uint32_t bytes = 0, ms = 0, at = 0, fails = 0; i
 
 static void printBoard() {
   const dled::Board &b = dled::board();
-  Serial.printf("\nDLED Box %s on %s\n", DLED_FW_VERSION, b.name);
+  Serial.printf("\nWCUE LED Box %s on %s\n", DLED_FW_VERSION, b.name);
   Serial.printf("  chip %s rev %d, %d cores, %lu MHz\n", ESP.getChipModel(), ESP.getChipRevision(),
                 ESP.getChipCores(), (unsigned long)ESP.getCpuFreqMHz());
   Serial.printf("  flash %lu MB, PSRAM %lu kB, heap %lu kB\n", (unsigned long)(ESP.getFlashChipSize() >> 20),
@@ -1314,7 +1314,7 @@ static void setupServer() {
   server.serveStatic("/", LittleFS, "/www/").setDefaultFile("index.html").setCacheControl("no-cache");
   server.onNotFound([](AsyncWebServerRequest *req) {
     if (req->method() == HTTP_OPTIONS) return req->send(204);  // CORS preflight
-    req->send(404, "text/plain", "DLED Box " DLED_FW_VERSION ": the DLED app connects to ws://<this box>/ws");
+    req->send(404, "text/plain", "WCUE LED Box " DLED_FW_VERSION ": the WCUE LED app connects to ws://<this box>/ws");
   });
   server.begin();
   discovery.begin(21330);  // the UDP fallback of discovery (pollUdp)
@@ -1363,7 +1363,7 @@ static void sendNetwork() {
       else udp.writeTo(art, n, outCfg[u].artnetTo, lpd::kArtnetPort);
     }
     if (outCfg[u].sacn) {
-      size_t n = lpd::sacnPacket(sacn, dmx[u], outCfg[u].sacnUniverse, seq, cid, "DLED Box");
+      size_t n = lpd::sacnPacket(sacn, dmx[u], outCfg[u].sacnUniverse, seq, cid, "WCUE LED Box");
       uint32_t g = lpd::sacnGroup(outCfg[u].sacnUniverse);
       udp.writeTo(sacn, n, IPAddress(g >> 24, g >> 16 & 255, g >> 8 & 255, g & 255), lpd::kSacnPort);
     }
@@ -1516,7 +1516,7 @@ void setup() {
   protoLock = xSemaphoreCreateMutex();
   if (esp_reset_reason() == ESP_RST_POWERON) lockStuck.magic = hangNote.magic = 0;  // RTC memory: random after power on
   dled::BoxInfo info;
-  info.name = "DLED Box";
+  info.name = "WCUE LED Box";
   info.fw = DLED_FW_VERSION;
   info.board = b.name;
   uint8_t mac[6];
@@ -1674,7 +1674,7 @@ static void pollUdp() {
     std::string name;
     {
       Lock lock;
-      name = proto->state().get("box/name") | "DLED Box";
+      name = proto->state().get("box/name") | "WCUE LED Box";
     }
     JsonDocument d;
     d["dled"] = 1;
@@ -1710,7 +1710,7 @@ void loop() {
     mdnsOn = MDNS.begin("dled");
     if (mdnsOn) {
       MDNS.addService("dled", "tcp", 80);
-      MDNS.addServiceTxt("dled", "tcp", "name", "DLED Box");
+      MDNS.addServiceTxt("dled", "tcp", "name", "WCUE LED Box");
       MDNS.addServiceTxt("dled", "tcp", "fw", DLED_FW_VERSION);
       MDNS.addServiceTxt("dled", "tcp", "proto", String(dled::kProtoVersion));
       MDNS.addServiceTxt("dled", "tcp", "role", "box");
