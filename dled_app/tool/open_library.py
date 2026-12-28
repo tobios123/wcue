@@ -36,7 +36,9 @@ import xml.etree.ElementTree as ET
 # open type of an older version with this one (fixlib.h FixLib::better).
 # Raise it (to the day's date, or one more) whenever this script makes
 # different types.
-VERSION = 20261202
+# (Only the types whose "preset" ranges were wrongly marked as a reset, and
+# library_fixes.json's, have 20261228 so far; the rest of the file is 20261202.)
+VERSION = 20261228
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'library', 'library.open.json.gz')
 GONE = os.path.join(os.path.dirname(__file__), '..', 'assets', 'library', 'library.gone.json')
@@ -247,15 +249,15 @@ def tidy(v):
 
 def kind_of(text, preset=''):
     """A range's kind from its preset (QLC+) or its text."""
-    p, t = preset.lower(), text.lower()
+    p, t = preset.lower(), text.lower().replace('preset', '')  # "Color Preset 1" is no reset
     for key, k in (('shutteropen', 'open'), ('shutterclose', 'closed'), ('lampon', 'lampon'), ('lampoff', 'lampoff'),
                    ('reset', 'reset'), ('random', 'random'), ('pulse', 'pulse'), ('rampup', 'rampup'),
                    ('rampdown', 'rampdown'), ('strobe', 'strobe'), ('shake', 'shake'), ('rotation', 'rotate'),
                    ('macro', 'slot'), ('prismeffecton', 'on'), ('prismeffectoff', 'off'), ('nofunction', 'none')):
         if key in p:
             return k
-    if not t or 'no function' in t:
-        return 'none' if t else ''
+    if not t.strip() or 'no function' in t:
+        return 'none' if t.strip() else ''
     for key, k in (('open', 'open'), ('closed', 'closed'), ('blackout', 'closed'), ('random', 'random'),
                    ('pulse', 'pulse'), ('strobe', 'strobe'), ('shake', 'shake'), ('rotat', 'rotate'),
                    ('scroll', 'rotate'), ('rainbow', 'rotate'), ('spin', 'rotate'), ('reset', 'reset'),

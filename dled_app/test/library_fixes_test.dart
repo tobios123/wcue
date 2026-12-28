@@ -87,6 +87,24 @@ void main() {
     expect([c[1], c[36]], [('Colour 1', 11), ('Colour 36', 186)]);
   });
 
+  test('a preset is not a reset, a real reset still is', () {
+    final word = RegExp('(?<!p)reset', caseSensitive: false);
+    var resets = 0;
+    for (final e in lib.entries) {
+      for (final r in ((e.value as Map)['ranges'] as List? ?? const []).cast<List>()) {
+        for (final x in r.cast<List>()) {
+          if (x.length < 4 || x[3]['k'] != 'reset') continue;
+          resets++;
+          final name = '${x[2]}';
+          if (name.toLowerCase().contains('preset')) expect(name, matches(word), reason: e.key);
+        }
+      }
+    }
+    expect(resets, greaterThan(1500));
+    final x5 = (lib['glp--impression-x5']['ranges'] as List).expand((r) => r as List).cast<List>();
+    expect(x5.firstWhere((x) => '${x[2]}'.startsWith('Reset ALL'))[3]['k'], 'reset');
+  });
+
   test('On/Off Switch: OFF is 0, ON is 255', () {
     final t = lib['generic--on-off-switch'] as Map;
     final sets = withSlots(t, (t['modes'][0] as Map).cast<String, dynamic>())['sets'] as Map;
