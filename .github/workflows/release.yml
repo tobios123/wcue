@@ -29,7 +29,11 @@ jobs:
       - name: App
         shell: bash
         working-directory: dled_app
-        run: flutter build windows --release --build-name "$(cat ../VERSION)"
+        run: |
+          V=$(cat ../VERSION)
+          N=$V
+          if [ "$GITHUB_REF_TYPE" != tag ]; then N="$V-test.$GITHUB_RUN_NUMBER"; fi
+          flutter build windows --release --build-name "$V" --dart-define "WCUE_VERSION=$N"
       # with Microsoft's C++ runtime next to the program: not every PC has it
       - name: Collect
         shell: pwsh

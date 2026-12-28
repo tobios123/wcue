@@ -71,4 +71,10 @@ bool wanted(const Release &r, const std::string &running, bool testChannel);
 // what opens the new app, so it changes once the rest is in.
 std::vector<ReleaseFile> changedFiles(const Release &r, const std::function<std::string(const std::string &path)> &have);
 
+// Of the web app files on the box ([have], paths under /www) the ones that
+// can go: an older version's. Never the owner's own fixture library
+// (library.local.json.gz): it isn't in any release, so nothing could bring
+// it back.
+std::vector<std::string> leftFiles(const Release &r, const std::vector<std::string> &have);
+
 }  // namespace dled

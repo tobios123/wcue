@@ -144,4 +144,13 @@ std::vector<ReleaseFile> changedFiles(const Release &r, const std::function<std:
   return v;
 }
 
+std::vector<std::string> leftFiles(const Release &r, const std::vector<std::string> &have) {
+  std::vector<std::string> v;
+  for (const std::string &p : have) {
+    if (p.find("/library.local.") != std::string::npos) continue;
+    if (std::none_of(r.www.begin(), r.www.end(), [&](const ReleaseFile &f) { return f.path == p; })) v.push_back(p);
+  }
+  return v;
+}
+
 }  // namespace dled

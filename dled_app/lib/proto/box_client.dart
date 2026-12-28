@@ -142,7 +142,7 @@ class BoxClient extends ChangeNotifier {
     return r.ok;
   }
 
-  /// Forgets the PIN: PATCH, OPTIONS and UNLOCK ask it again (END USER goes on).
+  /// Forgets the PIN: PATCH and OPTIONS ask it again (END USER goes on).
   void lock() {
     _pin = null;
     notifyListeners();

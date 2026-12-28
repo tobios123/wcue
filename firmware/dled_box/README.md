@@ -117,7 +117,9 @@ after a start, then once a day. Newer firmware goes into the other app slot in
 the background and runs **from the next start on**; the box never restarts
 itself for it. Once that firmware runs, the web app's changed files follow,
 each written next to the old one, checked and then put in its place (one too
-large for that, CanvasKit, goes through the free app slot).
+large for that, CanvasKit, goes through the free app slot). Files of an older
+version go, but never the owner's own fixture library
+(`library.local.json.gz`): no release has it.
 `GET /api/status` has it under `update` (`channel`, `state`, `version`,
 `error`).
 
@@ -141,6 +143,11 @@ Making one (GitHub builds, the owner's PC signs):
    GitHub: without it nobody can make a box take anything. The Android app has
    its own key next to it (`--new-android-key` makes it, once): lose it, and
    phones have to remove the app before they can take a newer one.
+
+The Windows app from a release updates itself the same way, with the box's key
+(`wcue-windows.release`; `dled_app/lib/proto/app_update.dart`): it gets a newer
+full release in the background and runs it from the next start on. OPTIONS >
+INTERFACE > App updates turns it off.
 
 The box takes only a signed release for its board, newer than what it runs
 (`lib/release`).

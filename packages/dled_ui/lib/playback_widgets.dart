@@ -89,7 +89,6 @@ class PlaybackTile extends StatefulWidget {
   final bool sound; // PROPS > SOUND listens: a small SOUND tag
   final int group; // 1-10: its colour group (0: none)
   final bool fullColour; // the whole tile in its group's colour, not a stripe
-  final bool plain; // END USER: only the name, larger
   final DateTime? levelChangedAt, speedChangedAt;
   const PlaybackTile({
     super.key,
@@ -107,7 +106,6 @@ class PlaybackTile extends StatefulWidget {
     this.sound = false,
     this.group = 0,
     this.fullColour = false,
-    this.plain = false,
     this.levelChangedAt,
     this.speedChangedAt,
   });
@@ -198,29 +196,13 @@ class _PlaybackTileState extends State<PlaybackTile> {
         borderRadius: BorderRadius.circular(6),
       ),
       child: CustomPaint(
-        painter: _TileLevelPainter(level: w.level, speed: w.speed, stripe: stripe, ticks: !w.plain),
+        painter: _TileLevelPainter(level: w.level, speed: w.speed, stripe: stripe),
         child: Padding(
           padding: EdgeInsets.fromLTRB(9, stripe != null ? 5 : 2, 9, 2),
           // Text sized from the tile width, so names fit narrow tiles too
           // instead of breaking inside words (full size from ~75 px).
           child: LayoutBuilder(builder: (context, box) {
             final f = (box.maxWidth / 75).clamp(0.7, 1.0);
-            if (w.plain) {
-              final size = 15 * f;
-              return Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (final line in tileLines(w.label.isNotEmpty ? w.label : '${w.slot + 1}', w.cueLabel == w.label ? '' : w.cueLabel,
-                      width: box.maxWidth, height: box.maxHeight, fontSize: size))
-                    Flexible(
-                      child: Text(line,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: textColour, fontSize: size, height: 1.15)),
-                    ),
-                ]),
-              );
-            }
             return changing != null
                 // While the fader / knob moves: what changed, instead of the name.
                 ? Center(
@@ -301,8 +283,7 @@ class _TileLevelPainter extends CustomPainter {
   final double level; // 0..1
   final double speed; // -1..1
   final Color? stripe; // on top
-  final bool ticks;
-  const _TileLevelPainter({required this.level, required this.speed, this.stripe, this.ticks = true});
+  const _TileLevelPainter({required this.level, required this.speed, this.stripe});
 
   static const _ticks = 8;
 
@@ -313,7 +294,6 @@ class _TileLevelPainter extends CustomPainter {
       canvas.drawRRect(
           RRect.fromRectAndCorners(Rect.fromLTWH(0, 0, size.width, 5), topLeft: r, topRight: r), Paint()..color = stripe!);
     }
-    if (!ticks) return;
     final lit = Paint()
       ..color = Colors.white.withOpacity(0.75)
       ..strokeWidth = 1;

@@ -4,7 +4,7 @@
 // EDIT / RENAME / SWAP / PROPS are armed, then a tile: EDIT opens EDIT,
 // RENAME names it, SWAP swaps two, PROPS opens its properties (Classic's
 // plus SOUND). PATCH and OPTIONS open their pages. END USER (OPTIONS >
-// INTERFACE): only the playbacks, the pages and BLACKOUT, and UNLOCK.
+// INTERFACE): the same page, with the buttons off that end users don't need.
 
 import 'dart:async';
 
@@ -85,7 +85,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
         if (_page >= usedPages(c.state.obj('playbacks').keys)) _page = 0;
       });
 
-  /// UNLOCK: back to DEVELOPER, with the box's PIN when it has one. Without
+  /// Holding the grey OPTIONS in END USER: back to DEVELOPER, with the box's PIN when it has one. Without
   /// a box there is nothing to check it, and CONNECTION must stay reachable;
   /// PATCH and OPTIONS ask for it once the box is back.
   Future<void> _unlock() async {
@@ -207,8 +207,6 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     final cue = (live['cue'] as num?)?.toInt() ?? 0;
     final fast = c.live[pb];
     final hasContent = '${p['label'] ?? ''}'.isNotEmpty || cues.isNotEmpty;
-    final user = endUserMode.value;
-    if (user && !hasContent) return const SizedBox.expand();
     final look = !hasContent
         ? PlaybackLook.empty
         : !running
@@ -229,8 +227,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       look: look,
       level: fast != null ? fast.level / 65535 : (_fader[pb] ?? 1),
       speed: fast != null ? fast.speed / 32767 : 0,
-      activeRow: !user && i ~/ 8 == _row,
-      plain: user,
+      activeRow: i ~/ 8 == _row,
       sound: '${(p['sound'] as Map?)?['listen'] ?? 'off'}' != 'off',
       group: (p['group'] as num?)?.toInt() ?? 0,
       fullColour: fullColourTiles.value,
@@ -248,14 +245,17 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               child: Column(children: [
                 AppTopBar(
                   connected: c.connected,
-                  left: user ? const [] : [
-                    AppButton('PATCH', onTap: () => _guarded(() => PatchScreen(client: c))),
-                    AppButton('OPTIONS', onTap: () => _guarded(() => OptionsScreen(client: c))),
+                  left: [
+                    AppButton('PATCH', onTap: user ? null : () => _guarded(() => PatchScreen(client: c))),
+                    GestureDetector(
+                      onLongPress: user ? _unlock : null, // the way out of END USER
+                      child: AppButton('OPTIONS', onTap: user ? null : () => _guarded(() => OptionsScreen(client: c))),
+                    ),
                   ],
-                  right: user ? [AppButton('UNLOCK', width: 96, onTap: _unlock)] : [
+                  right: [
                     AppButton('EDIT',
                         lit: _editArmed,
-                        onTap: locked
+                        onTap: locked || user
                             ? null
                             : () => setState(() {
                                   _editArmed = !_editArmed;
@@ -275,7 +275,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                     for (final (l, a) in const [('RENAME', 'rename'), ('SWAP', 'swap'), ('PROPS', 'props')])
                       AppButton(l,
                           lit: _armed == a || a == 'props' && _armed == 'group',
-                          onTap: locked
+                          onTap: locked || user
                               ? null
                               : () => setState(() {
                                     _armed = _armed == a || a == 'props' && _armed == 'group' ? null : a;
@@ -354,9 +354,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                   user: user,
                   onPage: (p) => setState(() => _page = p),
                   onBlackout: () => c.send({'t': 'blackout', 'on': !c.state.blackout}),
-                  onMic: () => _guarded(() => OptionsScreen(client: c, tab: 'audio')),
+                  onMic: user ? null : () => _guarded(() => OptionsScreen(client: c, tab: 'audio')),
                 ),
-                if (!user) _faders(context),
+                _faders(context),
               ]),
             ),
           );
@@ -405,7 +405,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 class _PageStrip extends StatelessWidget {
   final int page, pages;
   final bool blackout, mic;
-  final bool user; // END USER: larger, no + and no MIC
+  final bool user; // END USER: + is off
   final ValueChanged<int> onPage;
   final VoidCallback onBlackout;
   final VoidCallback? onMic; // the MIC dot: OPTIONS > AUDIO
@@ -421,7 +421,7 @@ class _PageStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: user ? 58 : 38,
+        height: 38,
         color: const Color(0xFF212123),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Row(children: [
@@ -429,16 +429,10 @@ class _PageStrip extends StatelessWidget {
             padding: EdgeInsets.only(left: 6, right: 8),
             child: Text('PAGE', style: TextStyle(color: AppColors.header, fontSize: 13)),
           ),
-          PageButtons(
-              pages: pages,
-              page: page,
-              onPage: onPage,
-              plus: !user,
-              width: user ? 60 : 34,
-              height: user ? 46 : appButtonHeight),
+          PageButtons(pages: pages, page: page, onPage: onPage, plus: !user),
           const Spacer(),
           // the box hears sound; a tap: OPTIONS > AUDIO
-          if (!user) MouseRegion(
+          MouseRegion(
             cursor: onMic == null ? MouseCursor.defer : SystemMouseCursors.click,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -458,8 +452,7 @@ class _PageStrip extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          AppButtonGroup(children: [AppButton('BLACKOUT',
-                width: user ? 150 : 96, height: user ? 46 : appButtonHeight, lit: blackout, onTap: onBlackout)]),
+          AppButtonGroup(children: [AppButton('BLACKOUT', width: 96, lit: blackout, onTap: onBlackout)]),
         ]),
       );
 }

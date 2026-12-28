@@ -14,7 +14,6 @@
 
 #include <atomic>
 #include <functional>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -311,12 +310,10 @@ static std::string webApp(const dled::Release &r, uint8_t *buf) {
       return err;
     }
   }
-  std::set<std::string> keep;
-  for (const dled::ReleaseFile &w : r.www) keep.insert("/www" + w.path);
   std::vector<std::string> all;
   listFiles("/www", all);
-  for (const std::string &p : all)
-    if (!keep.count(p)) LittleFS.remove(p.c_str());  // an older version's
+  for (std::string &p : all) p.erase(0, 4);  // "/www"
+  for (const std::string &p : dled::leftFiles(r, all)) LittleFS.remove(("/www" + p).c_str());
   File f = LittleFS.open(kDone, "w", true);
   if (!f || f.print(r.versionText.c_str()) != r.versionText.size()) return "file";
   f.close();

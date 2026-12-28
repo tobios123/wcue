@@ -102,6 +102,15 @@ void test_changed_files() {
   TEST_ASSERT_EQUAL_STRING("/main.dart.js.gz", v[0].path.c_str());
 }
 
+static void test_left_files() {
+  Release r;
+  read(body(), r);
+  auto v = leftFiles(r, {"/index.html", "/old.js.gz", "/assets/assets/library/library.local.json.gz.gz",
+                         "/assets/assets/library/library.local.json.gz", "/main.dart.js.gz"});
+  TEST_ASSERT_EQUAL(1, v.size());  // the owner's own library stays
+  TEST_ASSERT_EQUAL_STRING("/old.js.gz", v[0].c_str());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_versions);
@@ -110,5 +119,6 @@ int main(int, char **) {
   RUN_TEST(test_wrong_content);
   RUN_TEST(test_wanted);
   RUN_TEST(test_changed_files);
+  RUN_TEST(test_left_files);
   return UNITY_END();
 }

@@ -15,6 +15,7 @@ import argparse
 import datetime
 import glob
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -35,6 +36,15 @@ def gh(*a, ok=True):
     if ok and r.returncode:
         sys.exit(f"gh {' '.join(a[:3])}: {r.stderr.strip()}")
     return r.stdout.strip()
+
+
+def sign_windows(key, version, zip_path, out, test):
+    """The Windows app updates itself with this (dled_app/lib/proto/app_release.dart)."""
+    data = rs.read(zip_path)
+    rs.write_signed(key, {
+        "product": "wcue-windows", "channel": "test" if test else "stable", "version": version,
+        "zip": {"file": os.path.basename(zip_path), "size": len(data), "sha256": rs.sha(data)},
+    }, out)
 
 
 def new_android_key(key, cert):
@@ -116,6 +126,8 @@ def main():
         apps = [os.path.join(t, "wcue-led-windows.zip"), os.path.join(t, "wcue-led-android.apk")]
         shutil.make_archive(apps[0][:-4], "zip", os.path.join(t, "windows"))
         sign_apk(os.path.join(t, "android", "app-release.apk"), apps[1], *android, t)
+        signed = os.path.join(t, "wcue-windows.release")
+        sign_windows(key, version, apps[0], signed, test)
         tag = "test" if test else "v" + version
         sums = "\n".join(f"- `{os.path.basename(a)}` SHA-256 `{hashlib.sha256(rs.read(a)).hexdigest()}`" for a in apps)
         notes = (f"WCUE LED {version}, built from {commit}.\n\n"
@@ -125,7 +137,7 @@ def main():
         if test:
             gh("release", "delete", "test", "-R", o.repo, "--yes", "--cleanup-tag", ok=False)
         a = ["release", "create", tag, "-R", o.repo, "--draft", "--title", version, "--notes", notes]
-        gh(*a, *(["--prerelease", "--target", commit] if test else ["--verify-tag"]), *apps, *files)
+        gh(*a, *(["--prerelease", "--target", commit] if test else ["--verify-tag"]), *apps, *files, signed)
         gh("release", "edit", tag, "-R", o.repo, "--draft=false", *([] if test else ["--latest"]))
         print(f"{version} is on GitHub ({'test' if test else 'stable'})")
 

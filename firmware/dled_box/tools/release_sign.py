@@ -81,6 +81,17 @@ def public_pem(pub):
     return pub.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
 
 
+def signed(key, manifest):
+    """The signature, a new line, the manifest."""
+    m = json.dumps(manifest, separators=(",", ":")).encode()
+    return base64.b64encode(key.sign(m, ec.ECDSA(hashes.SHA256()))) + b"\n" + m
+
+
+def write_signed(key, manifest, path):
+    with open(path, "wb") as f:
+        f.write(signed(key, manifest))
+
+
 def make(key, version, fw, web_zip, out, channel="stable", board="esp32-s3-eth"):
     rx = r"\d{1,5}\.\d{1,5}\.\d{1,5}" + (r"-test\.\d{1,5}" if channel == "test" else "")
     if not re.fullmatch(rx, version):
@@ -100,12 +111,10 @@ def make(key, version, fw, web_zip, out, channel="stable", board="esp32-s3-eth")
             files["www-" + h[:16]] = data
     if not any(w["path"] == "/index.html" for w in www):
         raise ValueError("web app: no index.html")
-    manifest = json.dumps({
+    release = signed(key, {
         "product": PRODUCT, "board": board, "channel": channel, "version": version,
         "fw": {"file": "firmware.bin", "size": len(fw), "sha256": sha(fw)}, "www": www,
-    }, separators=(",", ":")).encode()
-    sig = key.sign(manifest, ec.ECDSA(hashes.SHA256()))
-    release = base64.b64encode(sig) + b"\n" + manifest
+    })
     if len(release) > MAX_RELEASE:
         raise ValueError("the release file is over 32 kB: too many web app files")
     os.makedirs(out, exist_ok=True)

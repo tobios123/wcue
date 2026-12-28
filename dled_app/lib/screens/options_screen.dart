@@ -9,7 +9,7 @@
 //  - DMX OUTPUTS: per universe XLR, Art-Net and sACN, with the DMX monitor.
 //  - AUDIO: the mic settings (WLED's AudioReactive) and the live meters.
 //  - INTERFACE: how the app looks, kept on this device (button_look.dart,
-//    end_user_mode.dart).
+//    end_user_mode.dart); the Windows app: its own updates (app_update.dart).
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -27,6 +27,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:dled_core/show_file.dart';
 
 import '../import/classic_show.dart';
+import '../proto/app_update.dart';
 import '../proto/box_client.dart';
 import '../proto/box_picker.dart';
 import '../proto/box_session.dart';
@@ -1137,12 +1138,39 @@ class _OptionsScreenState extends State<OptionsScreen> {
               },
             ),
             optNote(c.state.get('box/pinSet') == true
-                ? 'END USER: only the playbacks. UNLOCK there, with the PIN, comes back.'
-                : 'END USER: only the playbacks. UNLOCK there comes back; no PIN is set, so anyone can.'),
+                ? 'END USER: PLAYBACK with only the buttons to play. Hold OPTIONS there, then the PIN, to come back.'
+                : 'END USER: PLAYBACK with only the buttons to play. Hold OPTIONS there to come back; no PIN is set, so anyone can.'),
           ]),
+          ValueListenableBuilder(
+            valueListenable: appUpdate,
+            builder: (_, u, _) => u == null
+                ? const SizedBox.shrink()
+                : optSetting('App updates', [
+                    OptSegments(
+                      options: const [('off', 'OFF'), ('stable', 'FULL RELEASES')],
+                      current: u.on ? 'stable' : 'off',
+                      onPick: (v) => setAppUpdate(v == 'stable'),
+                    ),
+                    optNote(appUpdateNote(u, appVersion)),
+                  ]),
+          ),
         ]),
       ]);
 }
+
+/// What OPTIONS > INTERFACE says next to App updates.
+String appUpdateNote(AppUpdateState u, String version) =>
+    'this app is $version${switch (u.on ? u.state : 'off') {
+      'off' => '; new versions only come by hand',
+      'checking' => '; looking for a new one',
+      'loading' => '; getting ${u.version}',
+      'ready' => '; ${u.version} starts the next time you open the app',
+      'current' => ', the newest',
+      'refused' => '; ${u.version} did not start here and is left out',
+      'folder' => '; ${u.version} is out, but the app can\'t write in its own folder',
+      'error' => '; no new one found: no internet, or the download failed',
+      _ => '',
+    }}';
 
 class _DmxPainter extends CustomPainter {
   final Uint8List? dmx;

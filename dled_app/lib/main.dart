@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'proto/app_library.dart';
+import 'proto/app_update.dart';
 import 'proto/box_client.dart';
 import 'proto/box_session.dart';
 import 'proto/button_look.dart';
@@ -65,6 +66,7 @@ class _DledAppState extends State<DledApp> {
     super.initState();
     AppLibrary.instance.load();
     loadButtonLook();
+    startAppUpdate();
     _libSync;
     if (localBoxAvailable) {
       _session.start(box: widget.box);

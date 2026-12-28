@@ -38,7 +38,7 @@ int usedPages(Iterable<String> numbers) {
   return (last + 63) ~/ 64;
 }
 
-/// 1 2 3 ... (the one shown lit) and, with [plus], + for the next page.
+/// 1 2 3 ... (the one shown lit) and + for the next page; [plus] false: + is off.
 class PageButtons extends StatelessWidget {
   final int pages, page;
   final ValueChanged<int> onPage;
@@ -57,7 +57,6 @@ class PageButtons extends StatelessWidget {
   Widget build(BuildContext context) => AppButtonGroup(children: [
         for (var p = 0; p < pages; p++)
           AppButton('${p + 1}', width: width, height: height, lit: p == page, onTap: () => onPage(p)),
-        if (plus)
-          AppButton('+', width: width, height: height, onTap: pages < maxPages ? () => onPage(pages) : null),
+        AppButton('+', width: width, height: height, onTap: plus && pages < maxPages ? () => onPage(pages) : null),
       ]);
 }

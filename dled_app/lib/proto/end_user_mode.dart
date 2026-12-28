@@ -1,9 +1,10 @@
-// OPTIONS > INTERFACE > Mode. END USER: only the playbacks, for the people who
+// OPTIONS > INTERFACE > Mode. END USER: the same page, with what
+// opens a page or changes the show grayed out, for the people who
 // run the lights and don't program them; DEVELOPER: everything. Kept on the
 // device, not in the show or on the box: the bar's screen in END USER, the
 // programmer's laptop not.
 //
-// UNLOCK goes back, with the box's PIN when it has one. A way back without
+// Holding OPTIONS goes back, with the box's PIN when it has one. A way back without
 // it, so that no screen stays stuck: http://<box>/?developer in the browser,
 // `dled_app.exe --developer` on Windows. PATCH and OPTIONS ask the PIN there too.
 
