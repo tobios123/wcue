@@ -1,0 +1,606 @@
+{
+ "generic--on-off-switch": {
+  "kind": "Dimmer",
+  "maker": "Generic",
+  "model": "On/Off Switch",
+  "modes": [
+   {
+    "name": "1-channel",
+    "channels": 1,
+    "cells": 1,
+    "attrs": [
+     "Shutter1"
+    ],
+    "ranges": [
+     0
+    ]
+   }
+  ],
+  "ranges": [
+   [
+    [
+     0,
+     254,
+     "OFF",
+     {
+      "k": "closed"
+     }
+    ],
+    [
+     255,
+     255,
+     "ON",
+     {
+      "k": "open"
+     }
+    ]
+   ]
+  ],
+  "source": "dled",
+  "ver": 20261227
+ },
+ "showtec--kanjo-spot-60": {
+  "kind": "Moving Head",
+  "maker": "Showtec",
+  "model": "Kanjo Spot 60",
+  "phys": {
+   "beam": [
+    18,
+    18
+   ],
+   "bulb": "60W White LED",
+   "pan": 540,
+   "power": 85,
+   "size": [
+    167,
+    270,
+    145
+   ],
+   "tilt": 230,
+   "weight": 2.9
+  },
+  "source": "ofl",
+  "ver": 20261227,
+  "ranges": [
+   [
+    [
+     0,
+     15,
+     "White",
+     {
+      "k": "slot",
+      "rgb": "ffffff"
+     }
+    ],
+    [
+     16,
+     31,
+     "Red",
+     {
+      "k": "slot",
+      "rgb": "bd1007"
+     }
+    ],
+    [
+     32,
+     47,
+     "Green",
+     {
+      "k": "slot",
+      "rgb": "00ff01"
+     }
+    ],
+    [
+     48,
+     63,
+     "Blue",
+     {
+      "k": "slot",
+      "rgb": "0d3fd6"
+     }
+    ],
+    [
+     64,
+     79,
+     "Yellow",
+     {
+      "k": "slot",
+      "rgb": "fefe01"
+     }
+    ],
+    [
+     80,
+     95,
+     "Purple",
+     {
+      "k": "slot",
+      "rgb": "dd127b"
+     }
+    ],
+    [
+     96,
+     111,
+     "Cyan",
+     {
+      "k": "slot",
+      "rgb": "0099ff"
+     }
+    ],
+    [
+     112,
+     127,
+     "Orange",
+     {
+      "k": "slot",
+      "rgb": "ff6600"
+     }
+    ],
+    [
+     128,
+     255,
+     "Wheel rotation slow to fast",
+     {
+      "k": "rotate"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     15,
+     "White",
+     {
+      "k": "slot",
+      "rgb": "ffffff"
+     }
+    ],
+    [
+     16,
+     31,
+     "Red",
+     {
+      "k": "slot",
+      "rgb": "bd1007"
+     }
+    ],
+    [
+     32,
+     47,
+     "Green",
+     {
+      "k": "slot",
+      "rgb": "00ff01"
+     }
+    ],
+    [
+     48,
+     63,
+     "Blue",
+     {
+      "k": "slot",
+      "rgb": "0d3fd6"
+     }
+    ],
+    [
+     64,
+     79,
+     "Yellow",
+     {
+      "k": "slot",
+      "rgb": "fefe01"
+     }
+    ],
+    [
+     80,
+     95,
+     "Purple",
+     {
+      "k": "slot",
+      "rgb": "dd127b"
+     }
+    ],
+    [
+     96,
+     111,
+     "Cyan",
+     {
+      "k": "slot",
+      "rgb": "0099ff"
+     }
+    ],
+    [
+     112,
+     127,
+     "Orange",
+     {
+      "k": "slot",
+      "rgb": "ff6600"
+     }
+    ],
+    [
+     128,
+     255,
+     "Colour shake",
+     {
+      "k": "shake"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     7,
+     "Open",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     8,
+     15,
+     "1 Texture",
+     {
+      "k": "slot",
+      "gobo": "dled/texture"
+     }
+    ],
+    [
+     16,
+     23,
+     "2 Swirl",
+     {
+      "k": "slot",
+      "gobo": "dled/swirl"
+     }
+    ],
+    [
+     24,
+     31,
+     "3 Dots",
+     {
+      "k": "slot",
+      "gobo": "dled/dots"
+     }
+    ],
+    [
+     32,
+     39,
+     "4 Mosaic",
+     {
+      "k": "slot",
+      "gobo": "dled/mosaic"
+     }
+    ],
+    [
+     40,
+     47,
+     "5 Clusters",
+     {
+      "k": "slot",
+      "gobo": "dled/clusters"
+     }
+    ],
+    [
+     48,
+     55,
+     "6 Ovals",
+     {
+      "k": "slot",
+      "gobo": "dled/ovals"
+     }
+    ],
+    [
+     56,
+     63,
+     "7 Ring",
+     {
+      "k": "slot",
+      "gobo": "dled/ring"
+     }
+    ],
+    [
+     64,
+     127,
+     "Wheel rotation slow to fast",
+     {
+      "k": "rotate"
+     }
+    ],
+    [
+     128,
+     143,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     144,
+     159,
+     "1 Texture shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     160,
+     175,
+     "2 Swirl shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     176,
+     191,
+     "3 Dots shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     192,
+     207,
+     "4 Mosaic shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     208,
+     223,
+     "5 Clusters shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     224,
+     239,
+     "6 Ovals shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ],
+    [
+     240,
+     255,
+     "7 Ring shake slow to fast",
+     {
+      "k": "shake"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     7,
+     "No strobe",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     8,
+     127,
+     "Strobe slow to fast",
+     {
+      "k": "strobe"
+     }
+    ],
+    [
+     128,
+     255,
+     "Random strobe slow to fast",
+     {
+      "k": "random"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     93,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     94,
+     94,
+     "Reset",
+     {
+      "k": "reset"
+     }
+    ],
+    [
+     95,
+     95,
+     "Restore factory settings"
+    ],
+    [
+     96,
+     255,
+     "Sound control",
+     {
+      "k": "sound"
+     }
+    ]
+   ]
+  ],
+  "modes": [
+   {
+    "name": "8-channel",
+    "channels": 8,
+    "cells": 1,
+    "attrs": [
+     "Pan",
+     "Tilt",
+     "PositionMSpeed",
+     "Color1",
+     "Gobo1",
+     "Dimmer",
+     "Shutter1",
+     "Control1"
+    ],
+    "ranges": [
+     null,
+     null,
+     null,
+     0,
+     2,
+     null,
+     3,
+     4
+    ]
+   },
+   {
+    "name": "10-channel",
+    "channels": 10,
+    "cells": 1,
+    "attrs": [
+     "Pan",
+     "Pan.fine",
+     "Tilt",
+     "Tilt.fine",
+     "PositionMSpeed",
+     "Color1",
+     "Gobo1",
+     "Dimmer",
+     "Shutter1",
+     "Control1"
+    ],
+    "ranges": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     1,
+     2,
+     null,
+     3,
+     4
+    ]
+   }
+  ]
+ },
+ "showtec--led-par-56-short-eco-v3": {
+  "kind": "Color Changer",
+  "maker": "Showtec",
+  "model": "LED Par 56 Short Eco V3",
+  "modes": [
+   {
+    "name": "6-channel",
+    "channels": 6,
+    "cells": 1,
+    "attrs": [
+     "ColorAdd_R",
+     "ColorAdd_G",
+     "ColorAdd_B",
+     "ColorMacro1",
+     "Shutter1",
+     "Control1"
+    ],
+    "ranges": [
+     null,
+     null,
+     null,
+     0,
+     1,
+     2
+    ]
+   }
+  ],
+  "phys": {
+   "bulb": "151 LEDs",
+   "power": 20
+  },
+  "ranges": [
+   [
+    [
+     0,
+     7,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     8,
+     255,
+     "Macro colours"
+    ]
+   ],
+   [
+    [
+     0,
+     15,
+     "No strobe",
+     {
+      "k": "open"
+     }
+    ],
+    [
+     16,
+     255,
+     "Strobe / program speed slow to fast",
+     {
+      "k": "strobe"
+     }
+    ]
+   ],
+   [
+    [
+     0,
+     31,
+     "No function",
+     {
+      "k": "none"
+     }
+    ],
+    [
+     32,
+     63,
+     "Fade in"
+    ],
+    [
+     64,
+     95,
+     "Fade out"
+    ],
+    [
+     96,
+     127,
+     "Fade in and out"
+    ],
+    [
+     128,
+     159,
+     "7 colour fade"
+    ],
+    [
+     160,
+     191,
+     "3 colour jump"
+    ],
+    [
+     192,
+     223,
+     "7 colour jump"
+    ],
+    [
+     224,
+     255,
+     "Sound control",
+     {
+      "k": "sound"
+     }
+    ]
+   ]
+  ],
+  "source": "dled",
+  "ver": 20261227
+ }
+}

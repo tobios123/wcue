@@ -1,0 +1,6 @@
+{
+  "name": "miniz",
+  "version": "3.0.2",
+  "license": "MIT",
+  "build": { "flags": "-DMINIZ_NO_ARCHIVE_APIS -DMINIZ_NO_STDIO -DMINIZ_NO_TIME -w" }
+}

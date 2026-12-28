@@ -1,0 +1,49 @@
+// shows.h -- show files on the box (OPTIONS > SHOW FILES, DLED2_PROTOCOL.md 5):
+// the `show` command (new / open / save / save_as / rename / remove) over a
+// small file interface, so the box (LittleFS) and the PC build (a folder)
+// share the logic. The list of saved shows is in the state at box/shows.
+
+#pragma once
+
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "proto.h"
+
+namespace dled {
+
+struct ShowFiles {
+  virtual ~ShowFiles() = default;
+  virtual std::vector<std::string> list() = 0;  // names, without ".json"
+  virtual bool read(const std::string &name, std::string &out) = 0;
+  virtual bool write(const std::string &name, const std::string &data) = 0;
+  virtual bool remove(const std::string &name) = 0;
+  virtual bool rename(const std::string &from, const std::string &to) = 0;
+  // When it was saved (s since 1970, UTC); 0 when not known.
+  virtual uint32_t saved(const std::string &) { return 0; }
+  // Its size in bytes (OPTIONS > SHOW FILES); 0 when not known.
+  virtual size_t size(const std::string &name) {
+    std::string s;
+    return read(name, s) ? s.size() : 0;
+  }
+  // Writes [name] from pieces ([produce] calls its argument for each);
+  // a file system writes them straight into the file.
+  virtual bool writeStream(const std::string &name, const std::function<bool(const StateStore::ByteOut &)> &produce) {
+    std::string s;
+    if (!produce([&](const uint8_t *d, size_t n) { return s.append((const char *)d, n), true; })) return false;
+    return write(name, s);
+  }
+};
+
+// A show name that is safe as a file name: letters, digits, space, - _ . ( ),
+// 1-32 characters.
+bool validShowName(const std::string &name);
+
+// Handles a `show` command. Returns "" or an error code.
+std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst cmd);
+
+// Puts the list of saved shows into box/shows (call at start and after changes).
+void publishShows(Protocol &p, ShowFiles &files);
+
+}  // namespace dled

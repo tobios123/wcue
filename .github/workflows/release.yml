@@ -1,0 +1,61 @@
+# Builds the box's firmware and web app from a clean checkout. It publishes
+# nothing: the owner signs the result on their own PC
+# (firmware/dled_box/tools/release_publish.py).
+#   branch test/<name>  -> <VERSION>-test.<run number>
+#   tag v<VERSION>      -> <VERSION>
+name: Box release build
+
+on:
+  push:
+    branches: ["test/**"]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: |
+          V=$(cat VERSION)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "v$V" ] || { echo "tag $GITHUB_REF_NAME, but VERSION says $V"; exit 1; }
+          else
+            V="$V-test.$GITHUB_RUN_NUMBER"
+          fi
+          echo "V=$V" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.7"
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install platformio cryptography
+      - name: App
+        working-directory: dled_app
+        run: |
+          flutter pub get
+          flutter test
+          flutter build web --release --no-web-resources-cdn --pwa-strategy=none
+      - name: Firmware
+        working-directory: firmware/dled_box
+        run: |
+          python tools/build_www.py
+          python -m unittest tools/test_release_sign.py
+          python -m platformio test -e native
+          PLATFORMIO_BUILD_FLAGS="'-D DLED_FW_VERSION=\"$V\"'" python -m platformio run -e esp32-s3-eth
+      - name: Collect
+        run: |
+          mkdir box
+          cp firmware/dled_box/.pio/build/esp32-s3-eth/firmware.bin firmware/dled_box/dled_web.zip box/
+          echo "$V" > box/version.txt
+          echo "$GITHUB_SHA" > box/commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: box
+          path: box/
+          if-no-files-found: error

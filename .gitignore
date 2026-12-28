@@ -1,0 +1,22 @@
+# builds
+.pio/
+build/
+.dart_tool/
+__pycache__/
+*.pyc
+*.bin
+*.zip
+*.apk
+# never here: signing keys, shows, backups, a private fixture library
+*.pem
+*.key
+*.show
+*.dled.json
+*.local.*
+shows/
+backups/
+gdtf_out/
+.env
+.idea/
+.vscode/
+*.iml
