@@ -241,6 +241,77 @@ void main() {
     await t.pump(const Duration(seconds: 6)); // the answers the box never gave
   });
 
+  testWidgets('Go mode Flash / Solo: on for as long as the finger is down, 20 s too', (t) async {
+    final link = FakeLink();
+    final client = BoxClient(opener: (_) async => link, clientName: 'test');
+    t.view.physicalSize = const Size(1200, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await client.connect('box');
+    link.box({'t': 'welcome', 'proto': 1, 'rev': 1, 'box': {'name': 'B'}, 'caps': ['dmx']});
+    link.box({
+      't': 'snapshot',
+      'rev': 1,
+      'state': {
+        'playbacks': {
+          '1': {'label': 'Strobe', 'go': 'flash'},
+          '2': {'label': 'Solo', 'go': 'solo'},
+          '3': {'label': 'Look', 'go': 'go'},
+        },
+        'live': {
+          'playbacks': {
+            '3': {'running': true}
+          }
+        },
+      }
+    });
+    await t.pumpWidget(MaterialApp(home: PlaybackScreen(client: client)));
+    await t.pump();
+    List<(Object?, Object?, Object?)> sent() => [
+          for (final m in link.sent)
+            if (m is String && jsonDecode(m)['t'] == 'pb') (jsonDecode(m)['pb'], jsonDecode(m)['do'], jsonDecode(m)['on'])
+        ];
+    Offset at(String l) => t.getCenter(find.text(l));
+    for (final (pb, label) in [(1, 'Strobe'), (2, 'Solo')]) {
+      link.sent.clear();
+      final f = await t.startGesture(at(label));
+      await t.pump(const Duration(milliseconds: 150));
+      expect(sent(), [(pb, 'flash', true)]);
+      for (var s = 0; s < 20; s++) {
+        await f.moveBy(Offset(s.isEven ? 3 : -3, 4)); // 80 px in all: off the tile
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(sent(), [(pb, 'flash', true)], reason: 'still held');
+      await f.up();
+      await t.pump();
+      expect(sent(), [(pb, 'flash', true), (pb, 'flash', false)]);
+    }
+
+    // a short tap: on and off, no GO; two fingers: off with the last one
+    link.sent.clear();
+    await t.tap(find.text('Strobe'));
+    await t.pump();
+    expect(sent(), [(1, 'flash', true), (1, 'flash', false)]);
+    link.sent.clear();
+    final a = await t.startGesture(at('Strobe'), pointer: 21);
+    final b = await t.startGesture(at('Strobe'), pointer: 22);
+    await a.up();
+    expect(sent(), [(1, 'flash', true)]);
+    await b.up();
+    expect(sent(), [(1, 'flash', true), (1, 'flash', false)]);
+
+    // the other tiles: a long press still releases
+    link.sent.clear();
+    final g = await t.startGesture(at('Look'));
+    await t.pump(const Duration(seconds: 1));
+    await g.up();
+    await t.pump();
+    expect(sent(), [(3, 'release', null)]);
+    unawaited(client.disconnect()); // its heartbeat
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6)); // the answers the box never gave
+  });
+
   testWidgets('full colour: the tile in its group colour, a white border when it is on', (t) async {
     Future<BoxDecoration> tile(PlaybackLook look, {int group = 2, bool full = true}) async {
       await t.pumpWidget(MaterialApp(

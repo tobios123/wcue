@@ -275,7 +275,16 @@ when the box's library doesn't have them.
 
 Show files on the box (OPTIONS > SHOW FILES) are commands:
 `{"t":"show","do":"save_as","name":"Bar night"}`, `"open"`, `"rename"`,
-`"remove"`, `"new"`.
+`"remove"`, `"new"`. `{"t":"show","do":"keep"}` saves the current show under a
+free name ("Bar night kept") when its show file isn't the same, and does
+nothing when it is: sent before another show takes its place. `save_as` with
+`"free":true` takes a free name ("Bar night (2)") when that file is another
+show, instead of writing over it.
+
+SYNCED SHOWS (below the show files) come from GitHub: the public repository
+`wcue-shows` has only `index.json` and the shows, put there with
+`show_publish.py`. The **app** fetches them (`dled_app/lib/proto/synced_shows.dart`),
+the box needs no internet. OPEN there is `keep`, `PUT /api/show`, `save_as` with `free`.
 
 ### The fixture library (`lib`)
 
@@ -519,7 +528,7 @@ Client to box (JSON, `t` = type; `id` optional on all):
 | `effect` | `fx`, `sx`, `ix`, `c1`-`c3`, `o1`-`o3`, `pal`, `text` (Scrolling Text, max 64 bytes; "" = date and time) | a WLED effect on the selection (EFFECTS, phase 2) |
 | `cue` | `pb`, `do`: `add` / `record` / `insert` / `load` / `delete`, `cue` | cue list editing from the programmer; `add` makes a new, empty cue (RECORD fills it) |
 | `pos` | `do`: `store` / `recall` / `delete` / `swap`, `n`, `with`, `mode`: `fixtures` / `value` / `order` | stored positions: STORE keeps each selected head's aim and their order; recall `fixtures` = those heads, their own aims, selected; `value` = the first stored aim to every selected head; `order` = the stored aims to the selected heads in order (repeating) |
-| `show` | `do`: `new` / `open` / `save` / `save_as` / `rename` / `remove`, `name`, `to` | show files on the box |
+| `show` | `do`: `new` / `open` / `save` / `save_as` / `keep` / `rename` / `remove`, `name`, `to` | show files on the box |
 | `box` | `do`: `restart` / `identify` | the box itself |
 | `edit` | `on` | EDIT open / closed on this client (the programmer shows while any client has it open) |
 | `pin` | `pin` | unlocks PATCH / OPTIONS on this client when the box has a PIN (R118; `{"t":"box","do":"pin","pin":"..."}` sets it, "" = none; errors `pin`) |

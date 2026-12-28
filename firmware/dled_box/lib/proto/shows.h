@@ -40,7 +40,11 @@ struct ShowFiles {
 // 1-32 characters.
 bool validShowName(const std::string &name);
 
-// Handles a `show` command. Returns "" or an error code.
+// Handles a `show` command. `keep`: the current show into a show file when its
+// own isn't the same (show/dirty can't tell: it is false after a restart), under
+// a free name ("Friday kept"), so nothing is written over; the current show and
+// its name stay as they are. Before another show takes its place. `save_as` with
+// `free`: never over another show's file either ("Friday (2)"). Returns "" or an error code.
 std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst cmd);
 
 // Puts the list of saved shows into box/shows (call at start and after changes).

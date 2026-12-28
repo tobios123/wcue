@@ -118,6 +118,45 @@ static void test_show_name_kept() {
   TEST_ASSERT_EQUAL_STRING("Gig 42", proto->state().get("show/name").as<const char *>());
 }
 
+// `keep`: a copy only when the current show isn't the same as its show file;
+// no file is written over, the show and its name stay
+static void test_show_keep() {
+  MemShows files;
+  auto cmd = [&](const char *json) {
+    JsonDocument c;
+    deserializeJson(c, json);
+    return showCommand(*proto, files, c.as<JsonVariantConst>());
+  };
+  cmd("{\"do\":\"new\",\"name\":\"Gig\"}");
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"keep\"}").c_str());  // no file yet: its own name
+  TEST_ASSERT_EQUAL(1, (int)files.list().size());
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"keep\"}").c_str());  // the same: nothing
+  TEST_ASSERT_EQUAL(1, (int)files.list().size());
+  std::string before, after;
+  files.read("Gig", before);
+  send(1, "{\"t\":\"set\",\"path\":\"groups/1\",\"v\":{\"name\":\"G\"}}");
+  proto->state().doc()["show"]["dirty"] = false;  // as after a restart
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"keep\"}").c_str());
+  files.read("Gig", after);
+  TEST_ASSERT_EQUAL_STRING(before.c_str(), after.c_str());
+  TEST_ASSERT_TRUE(files.read("Gig kept", after));
+  TEST_ASSERT_TRUE(after.find("\"G\"") != std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"keep\"}").c_str());  // "Gig kept" has it already
+  TEST_ASSERT_EQUAL(2, (int)files.list().size());
+  send(1, "{\"t\":\"set\",\"path\":\"groups/1\",\"v\":{\"name\":\"H\"}}");
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"keep\"}").c_str());
+  TEST_ASSERT_TRUE(files.read("Gig kept (2)", after));
+  TEST_ASSERT_EQUAL_STRING("Gig", proto->state().get("show/name").as<const char *>());
+  // save_as with free: beside another show's file, and the same one twice is one file
+  for (int i = 0; i < 2; i++) {
+    TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"save_as\",\"name\":\"Gig\",\"free\":true}").c_str());
+    TEST_ASSERT_EQUAL_STRING("Gig (2)", proto->state().get("show/name").as<const char *>());
+    TEST_ASSERT_EQUAL(4, (int)files.list().size());
+  }
+  files.read("Gig", after);
+  TEST_ASSERT_EQUAL_STRING(before.c_str(), after.c_str());
+}
+
 // a client that connects while loop() holds an older clock reading is not
 // dropped (the time difference went "negative": a huge unsigned number)
 static void test_new_client_not_dropped() {
@@ -201,6 +240,7 @@ int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_pin);
   RUN_TEST(test_show_name_kept);
+  RUN_TEST(test_show_keep);
   RUN_TEST(test_new_client_not_dropped);
   RUN_TEST(test_no_room_then_snapshot);
   RUN_TEST(test_show_sizes);

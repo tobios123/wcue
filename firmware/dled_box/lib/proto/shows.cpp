@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstring>
 
 namespace dled {
 
@@ -57,9 +58,44 @@ std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst c) {
     publishShows(p, files);
     return "";
   }
+  // the current show is what the file [n] has
+  auto isIn = [&](const std::string &n) {
+    std::string data;
+    if (!files.read(n, data)) return false;
+    size_t at = 0;
+    bool same = st.writeShow(
+        [&](const uint8_t *d, size_t len) {
+          if (data.size() - at < len || std::memcmp(data.data() + at, d, len)) return false;
+          at += len;
+          return true;
+        },
+        n);
+    return same && at == data.size();
+  };
+  // Saves it as [n], or as "[n][tail]", "[n][tail] (2)" ... when that is another
+  // show's; a file that has it already is enough. "" when it can't be written.
+  auto saveFree = [&](const std::string &n, const std::string &tail) -> std::string {
+    std::vector<std::string> names = files.list();
+    for (int i = 0;; i++) {
+      std::string end = i == 0 ? "" : i == 1 ? tail : tail + " (" + std::to_string(i) + ")";
+      if (i == 1 && tail.empty()) continue;
+      std::string to = n.substr(0, 32 - end.size()) + end;
+      if (std::find(names.begin(), names.end(), to) == names.end()) return saveAs(to) ? to : "";
+      if (isIn(to)) return to;
+    }
+  };
+  if (what == "keep") {
+    std::string cur = st.get("show/name") | "Untitled";
+    if (!validShowName(cur)) cur = "Untitled";
+    if (saveFree(cur, " kept").empty()) return "full";
+    publishShows(p, files);
+    return "";
+  }
   if (!validShowName(name)) return "value";
   if (what == "save_as") {
-    if (!saveAs(name)) return "full";
+    if (c["free"] | false) name = saveFree(name, "");
+    else if (!saveAs(name)) name = "";
+    if (name.empty()) return "full";
     setName(name, false);
     publishShows(p, files);
     return "";

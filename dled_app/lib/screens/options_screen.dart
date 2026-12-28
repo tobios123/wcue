@@ -2,6 +2,7 @@
 //  - SHOW FILES: the shows kept on the box (NEW, OPEN, SAVE, SAVE AS,
 //    RENAME, REMOVE) and EXPORT / IMPORT of the show as a JSON file. On
 //    THIS DEVICE (the box built into the app): the shows kept in the app.
+//    SYNCED SHOWS: the ones published on GitHub, by place (synced_shows.dart).
 //  - CONNECTION (Windows / Android): THIS DEVICE or a DLED Box on the
 //    network (box_session.dart): the boxes found, an address, DISCONNECT.
 //  - BOX & NODES: the box (name, IP, firmware, RESTART, IDENTIFY), the
@@ -35,6 +36,7 @@ import '../proto/button_look.dart';
 import '../proto/discovery.dart';
 import '../proto/end_user_mode.dart';
 import '../proto/local_box.dart';
+import '../proto/synced_shows.dart';
 import 'patch_screen.dart';
 
 class OptionsScreen extends StatefulWidget {
@@ -50,6 +52,9 @@ class OptionsScreen extends StatefulWidget {
 class _OptionsScreenState extends State<OptionsScreen> {
   late String _tab = widget.tab;
   String? _show; // the chosen show file
+  List<SyncedPlace>? _synced; // SYNCED SHOWS; null: not read (no internet)
+  SyncedShow? _syncedShow; // the chosen one of them
+  bool _loadingSynced = false;
   int _univ = 1; // DMX OUTPUTS: the chosen universe (settings, channel view)
   String? _node; // BOX & NODES: the chosen node
   String _note = '';
@@ -74,6 +79,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
     });
     if (_tab == 'conn') _find(ask: false);
     if (_tab == 'box') _loadUpdate();
+    if (_tab == 'shows') _loadSynced();
   }
 
   // the dot here: to CONNECTION (BOX & NODES on the web app)
@@ -176,6 +182,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
                 _subscribe();
                 if (id == 'conn' && _found.isEmpty && !_looking) _find(ask: false);
                 if (id == 'box') _loadUpdate();
+                if (id == 'shows') _loadSynced();
               });
           return Scaffold(
             backgroundColor: AppColors.background,
@@ -236,40 +243,51 @@ class _OptionsScreenState extends State<OptionsScreen> {
 
   // --- SHOW FILES ---------------------------------------------------------------------
 
+  Future<void> _loadSynced() async {
+    final l = await SyncedShows.instance.list();
+    if (mounted && l != null) setState(() => _synced = l);
+  }
+
+  Future<void> _openSynced(SyncedShow s) async {
+    if (_loadingSynced) return;
+    setState(() {
+      _loadingSynced = true;
+      _note = '';
+    });
+    final why = await SyncedShows.instance.open(c, s);
+    if (mounted) {
+      setState(() {
+        _loadingSynced = false;
+        _note = why;
+      });
+    }
+  }
+
+  // a place's name above its shows; [group]: an event or a room in it
+  Widget _placeRow(String name, {bool group = false}) => Container(
+        height: group ? 30 : 32,
+        padding: EdgeInsets.only(left: group ? 26 : 10, right: 10),
+        color: group ? const Color(0xFF1B2634) : const Color(0xFF223044),
+        alignment: Alignment.centerLeft,
+        child: Text(name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: AppColors.text, fontSize: group ? 13 : 14, fontWeight: FontWeight.bold)),
+      );
+
   Widget _shows() {
     final shows = [for (final s in c.state.list('box/shows')) '$s'];
     final cur = '${c.state.get('show/name') ?? 'Untitled'}';
     final dirty = c.state.get('show/dirty') == true;
     final has = _show != null && shows.contains(_show);
+    final synced = _syncedShow;
     final fixtures = c.state.obj('fixtures');
     final screens = fixtures.values.where((f) => f is Map && f['matrix'] != null).length;
     final cues = c.state.obj('playbacks').values.fold<int>(0, (n, p) => n + ((p is Map ? p['cues'] as List? : null)?.length ?? 0));
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          optHead(c.isLocal ? 'SHOW FILES ON THIS DEVICE' : 'SHOW FILES ON THE BOX'),
-          Expanded(
-            child: OptList(
-              scroll: true,
-              empty: optNote('No shows saved on ${c.isLocal ? 'this device' : 'the box'} yet: SAVE AS keeps the current one.'),
-              rows: shows.isEmpty
-                  ? const []
-                  : [
-                      const OptRow([OptCell('NAME', 4), OptCell('SAVED', 3), OptCell('SIZE', 2)], header: true),
-                      for (final s in shows)
-                        OptRow(
-                          [
-                            OptCell('$s${s == cur ? '   (open)' : ''}', 4),
-                            OptCell(_date(c.state.get('box/showDates/$s')), 3),
-                            OptCell(_kb(c.state.get('box/showSizes/$s')), 2),
-                          ],
-                          selected: _show == s,
-                          onTap: () => setState(() => _show = s),
-                          onDoubleTap: () => _do(c.command({'t': 'show', 'do': 'open', 'name': s})),
-                        ),
-                    ],
-            ),
-          ),
+          Expanded(child: _showLists(shows, cur)),
           optHead('LOADED NOW', top: 8),
           AppPanel(
             padding: const EdgeInsets.all(10),
@@ -302,7 +320,13 @@ class _OptionsScreenState extends State<OptionsScreen> {
               final n = await _ask('NEW SHOW', 'Untitled');
               if (n != null) _do(c.command({'t': 'show', 'do': 'new', 'name': n}));
             }),
-            fnButton('OPEN', has ? () => _do(c.command({'t': 'show', 'do': 'open', 'name': _show})) : null),
+            fnButton(
+                'OPEN',
+                synced != null
+                    ? (_loadingSynced ? null : () => _openSynced(synced))
+                    : has
+                        ? () => _do(c.command({'t': 'show', 'do': 'open', 'name': _show}))
+                        : null),
             fnButton('SAVE', () => _do(c.command({'t': 'show', 'do': 'save'}))),
             fnButton('SAVE AS', () async {
               final n = await _ask('SAVE SHOW AS', cur);
@@ -323,6 +347,81 @@ class _OptionsScreenState extends State<OptionsScreen> {
         ],
       ),
     ]);
+  }
+
+  // two lists, both in sight; on a low screen (a phone) one under the other
+  Widget _showLists(List<String> shows, String cur) {
+    final synced = _synced ?? const <SyncedPlace>[];
+    final here = c.isLocal ? 'this device' : 'the box';
+    Widget box(bool scroll) => OptList(
+          scroll: scroll,
+          empty: optNote('No shows saved on $here yet: SAVE AS keeps the current one.'),
+          rows: shows.isEmpty
+              ? const []
+              : [
+                  const OptRow([OptCell('NAME', 4), OptCell('SAVED', 3), OptCell('SIZE', 2)], header: true),
+                  for (final s in shows)
+                    OptRow(
+                      [
+                        OptCell('$s${s == cur ? '   (open)' : ''}', 4),
+                        OptCell(_date(c.state.get('box/showDates/$s')), 3),
+                        OptCell(_kb(c.state.get('box/showSizes/$s')), 2),
+                      ],
+                      selected: _show == s,
+                      onTap: () => setState(() {
+                        _show = s;
+                        _syncedShow = null;
+                      }),
+                      onDoubleTap: () => _do(c.command({'t': 'show', 'do': 'open', 'name': s})),
+                    ),
+                ],
+        );
+    Widget net(bool scroll) => OptList(
+          scroll: scroll,
+          empty: optNote('Shows from the internet are listed here when there is a connection.'),
+          rows: [
+            for (final p in synced) ...[
+              _placeRow(p.name),
+              for (final MapEntry(key: group, value: list) in p.groups.entries) ...[
+                if (group.isNotEmpty) _placeRow(group, group: true),
+                for (final s in list)
+                  OptRow(
+                    [
+                      OptCell('${s.name}${_loadingSynced && _syncedShow?.file == s.file ? '   (loading)' : ''}', 4),
+                      OptCell(_date(s.date), 3),
+                      OptCell(shows.contains(s.name) ? 'on $here' : _kb(s.size), 2),
+                    ],
+                    leading: SizedBox(width: group.isEmpty ? 6 : 22),
+                    selected: _syncedShow?.file == s.file,
+                    onTap: () => setState(() {
+                      _syncedShow = s;
+                      _show = null;
+                    }),
+                    onDoubleTap: () {
+                      setState(() {
+                        _syncedShow = s;
+                        _show = null;
+                      });
+                      _openSynced(s);
+                    },
+                  ),
+              ],
+            ],
+          ],
+        );
+    final boxHead = optHead('SHOW FILES ON ${here.toUpperCase()}');
+    final netHead = optHead('SYNCED SHOWS (INTERNET)', top: 8);
+    return LayoutBuilder(builder: (context, size) {
+      if (size.maxHeight < 330) {
+        return ListView(padding: EdgeInsets.zero, children: [boxHead, box(false), netHead, net(false)]);
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        boxHead,
+        Expanded(child: box(true)),
+        netHead,
+        if (synced.isEmpty) net(false) else Expanded(child: net(true)),
+      ]);
+    });
   }
 
   Uri _api(String p) => Uri.parse('http://${c.host}$p');

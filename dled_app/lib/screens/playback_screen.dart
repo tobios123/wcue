@@ -99,6 +99,9 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     for (final t in _mine.values) {
       t.cancel();
     }
+    for (final p in _held.keys.toList()) {
+      _flashUp(p); // the page goes away under the finger
+    }
     super.dispose();
   }
 
@@ -183,6 +186,23 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
       _armed == null && !_editArmed && !_releaseArmed && const {'flash', 'solo'}.contains(c.state.get('playbacks/${_pb(i)}/go'));
 
   void _flash(int i, bool on) => c.send({'t': 'pb', 'pb': _pb(i), 'do': 'flash', 'on': on});
+
+  // The fingers on Flash / Solo tiles: pointer -> playback. The raw pointer,
+  // not a tap: a long press or a finger that moves a little ends a tap, and
+  // the playback has to stay on for as long as the finger is down.
+  final _held = <int, int>{};
+
+  void _flashDown(int pointer, int i) {
+    if (c.state.locked || !_flashMode(i)) return;
+    final pb = _pb(i), first = !_held.containsValue(pb);
+    _held[pointer] = pb;
+    if (first) _flash(i, true);
+  }
+
+  void _flashUp(int pointer) {
+    final pb = _held.remove(pointer);
+    if (pb != null && !_held.containsValue(pb)) c.send({'t': 'pb', 'pb': pb, 'do': 'flash', 'on': false});
+  }
 
   Future<bool> _pinOk() async {
     if (c.unlocked) return true;
@@ -332,10 +352,12 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                                   child: GestureDetector(
                                   onTap: locked ? null : () => _tap(r * 8 + k),
                                   // Go mode Flash: on while the tile is held
-                                  onTapDown: locked || !_flashMode(r * 8 + k) ? null : (_) => _flash(r * 8 + k, true),
-                                  onTapUp: locked || !_flashMode(r * 8 + k) ? null : (_) => _flash(r * 8 + k, false),
-                                  onTapCancel: locked || !_flashMode(r * 8 + k) ? null : () => _flash(r * 8 + k, false),
-                                  child: _tile(r * 8 + k),
+                                  child: Listener(
+                                    onPointerDown: (e) => _flashDown(e.pointer, r * 8 + k),
+                                    onPointerUp: (e) => _flashUp(e.pointer),
+                                    onPointerCancel: (e) => _flashUp(e.pointer),
+                                    child: _tile(r * 8 + k),
+                                  ),
                                 ),
                                 ),
                               ),
