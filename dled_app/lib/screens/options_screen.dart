@@ -54,6 +54,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
   String _note = '';
   String _progress = ''; // firmware / web app upload
   bool _busy = false;
+  Map? _update; // BOX & NODES: the box's /api/status "update"; null: it has no updates by itself
   // CONNECTION: the boxes found, the row chosen, looking now
   final List<FoundBox> _found = [];
   String? _conn;
@@ -71,6 +72,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
       if (mounted && v) setState(() => _canPick = true);
     });
     if (_tab == 'conn') _find(ask: false);
+    if (_tab == 'box') _loadUpdate();
   }
 
   // the dot here: to CONNECTION (BOX & NODES on the web app)
@@ -80,7 +82,43 @@ class _OptionsScreenState extends State<OptionsScreen> {
     setState(() => _tab = id);
     _subscribe();
     if (id == 'conn' && _found.isEmpty && !_looking) _find(ask: false);
+    if (id == 'box') _loadUpdate();
   }
+
+  Future<void> _loadUpdate() async {
+    Map? u;
+    try {
+      if (!c.isLocal) {
+        final (code, body) = await c.api('GET', '/api/status');
+        if (code == 200) u = (jsonDecode(body) as Map)['update'] as Map?;
+      }
+    } catch (_) {} // an older box, or none: no setting
+    if (mounted) setState(() => _update = u?['channel'] == null ? null : u);
+  }
+
+  Future<void> _setUpdates(String channel) async {
+    var note = '';
+    try {
+      final (code, _) = await c.api('POST', '/api/update?channel=$channel');
+      if (code != 200) note = 'automatic updates: not set ($code)';
+    } catch (e) {
+      note = 'automatic updates: not set';
+    }
+    if (mounted) setState(() => _note = note);
+    await _loadUpdate();
+  }
+
+  static String _updateNote(Map u) => switch ((u['channel'], u['state'])) {
+        ('off', _) => 'new versions only come by hand',
+        ('test', _) => 'this box takes test releases',
+        (_, 'loading') => 'getting ${u['version'] ?? 'a new version'}, the lights keep running',
+        (_, 'ready') => '${u['version'] ?? 'a new version'} starts at the next restart of the box',
+        (_, 'web app') => 'getting the web app of ${u['version'] ?? 'the new version'}',
+        (_, 'refused') => '${u['version'] ?? 'the new version'} did not work on this box, it stays on this one',
+        (_, 'failed') => 'could not get it, the box tries again by itself',
+        (_, 'current') => 'up to date',
+        _ => 'new versions start at a restart of the box',
+      };
 
   void _onSession() {
     if (mounted) setState(() {});
@@ -125,6 +163,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
                 setState(() => _tab = id);
                 _subscribe();
                 if (id == 'conn' && _found.isEmpty && !_looking) _find(ask: false);
+                if (id == 'box') _loadUpdate();
               });
           return Scaffold(
             backgroundColor: AppColors.background,
@@ -475,7 +514,12 @@ class _OptionsScreenState extends State<OptionsScreen> {
     String nodeName(String id) => '${c.state.get('box/nodeNames/$id') ?? id}';
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // a low screen (a phone on its side) scrolls it
+        child: LayoutBuilder(
+          builder: (_, box) => SingleChildScrollView(
+            child: SizedBox(
+              height: box.maxHeight < 400 ? 400 : box.maxHeight,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           optHead(c.isLocal ? 'THIS DEVICE (THE BOX BUILT INTO THE APP)' : 'THIS BOX'),
           OptList(rows: [
             OptRow(
@@ -503,6 +547,19 @@ class _OptionsScreenState extends State<OptionsScreen> {
               ? 'random palette: a new one every ${b['randomSecs'] ?? 5} s'
               : '${b['board'] ?? ''}   MAC ${b['mac'] ?? ''}   PIN ${c.state.get('box/pinSet') == true ? 'set' : 'none'}   '
                   'random palette: a new one every ${b['randomSecs'] ?? 5} s'),
+          if (_update case final u? when !c.isLocal) ...[
+            const SizedBox(height: 6),
+            optSettings([
+              optSetting('Automatic updates', [
+                OptSegments(
+                  options: const [('off', 'OFF'), ('stable', 'FULL RELEASES')],
+                  current: '${u['channel']}',
+                  onPick: _setUpdates,
+                ),
+                optNote(_updateNote(u)),
+              ]),
+            ]),
+          ],
           optHead('NODES', top: 10),
           Expanded(
             child: OptList(
@@ -559,6 +616,9 @@ class _OptionsScreenState extends State<OptionsScreen> {
                 style: TextStyle(color: _progress.isNotEmpty ? const Color(0xFFFFD740) : AppColors.header, fontSize: 12)),
           ),
         ]),
+            ),
+          ),
+        ),
       ),
       const SizedBox(width: 8),
       FunctionColumn(

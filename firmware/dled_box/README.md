@@ -134,11 +134,13 @@ Making one (GitHub builds, the owner's PC signs):
 
 1. Put the version in `VERSION`. Push a branch `test/<name>` for a test build
    (`2.1.0-test.<n>`, numbered by itself), or the tag `v2.1.0` for a full one.
-   `.github/workflows/release.yml` runs the tests and builds the firmware and
-   the web app from the clean checkout.
+   `.github/workflows/release.yml` runs the tests and builds the firmware, the
+   web app, the Windows app and the Android app from the clean checkout.
 2. `python tools/release_publish.py <run id> --key KEY.pem` gets that build,
    signs it and puts it on GitHub. The private key never goes into Git or to
-   GitHub: without it nobody can make a box take anything.
+   GitHub: without it nobody can make a box take anything. The Android app has
+   its own key next to it (`--new-android-key` makes it, once): lose it, and
+   phones have to remove the app before they can take a newer one.
 
 The box takes only a signed release for its board, newer than what it runs
 (`lib/release`).
