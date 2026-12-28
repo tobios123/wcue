@@ -67,12 +67,18 @@ class AppLibrary extends ChangeNotifier {
 
   Future<void> _load() async {
     loaded = true;
+    // the web app: the page first. Read at the start, these 7,700 types kept
+    // a first visit white for seconds after all was downloaded (2026-12-28)
+    if (kIsWeb) await Future<void>.delayed(const Duration(seconds: 6));
     for (final asset in _assets) {
       try {
         final gz = await rootBundle.load(asset);
         final json = utf8.decode(unpack(gz.buffer.asUint8List(gz.offsetInBytes, gz.lengthInBytes)));
+        await _breathe();
         final m = jsonDecode(json) as Map<String, dynamic>;
+        var n = 0;
         for (final e in m.entries) {
+          if (n++ % 50 == 0) await _breathe();
           final t = (e.value as Map).cast<String, dynamic>();
           final old = _types[e.key];
           if (old == null || libBetter(t, old)) _put(e.key, t);
@@ -103,6 +109,11 @@ class AppLibrary extends ChangeNotifier {
       } catch (_) {}
     }
     notifyListeners();
+  }
+
+  /// The web app has one thread: a tap or a frame gets its turn here.
+  static Future<void> _breathe() async {
+    if (kIsWeb) await Future<void>.delayed(Duration.zero);
   }
 
   /// Unpacks gzip until none is left: the web app from the box gets its .gz

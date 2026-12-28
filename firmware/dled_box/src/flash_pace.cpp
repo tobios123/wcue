@@ -18,6 +18,11 @@ static std::atomic<int> urgent{0};
 FlashUrgent::FlashUrgent() { urgent++; }
 FlashUrgent::~FlashUrgent() { urgent--; }
 
+static constexpr uint32_t kLateMs = 32;    // 25 ms a frame
+static constexpr int64_t kAgainUs = 2000;  // a frame that stays late (the loop waits for something else): not after every read
+static std::atomic<uint32_t> frameAt{0};
+void flashFrame() { frameAt = millis(); }
+
 // After each piece of work on the storage. LittleFS lets one task in at a
 // time, so one clock does for all; the loop's own saves don't pause.
 static void pace(const esp_partition_t *p, int64_t from) {
@@ -28,10 +33,13 @@ static void pace(const esp_partition_t *p, int64_t from) {
   if (urgent || !loopTaskHandle || xTaskGetCurrentTaskHandle() == loopTaskHandle) return;
   if (from - last > kGapUs) begun = from;
   last = esp_timer_get_time();
-  if (last - begun < kWorkUs) return;
+  static int64_t rested = 0;
+  uint32_t frame = frameAt;
+  bool late = frame && millis() - frame > kLateMs && last - rested > kAgainUs;
+  if (last - begun < kWorkUs && !late) return;
   int work = (int)((last - begun) / 1000);
   vTaskDelay(pdMS_TO_TICKS(work < kRestMs ? kRestMs : work > kRestMaxMs ? kRestMaxMs : work));
-  begun = last = esp_timer_get_time();
+  begun = last = rested = esp_timer_get_time();
 }
 
 extern "C" {

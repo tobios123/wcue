@@ -1847,6 +1847,7 @@ void loop() {
   static uint32_t lastFrame = 0;
   if (lastFrame && now - lastFrame > frameGapMax) frameGapMax = now - lastFrame;
   lastFrame = now;
+  flashFrame();
   {
     Lock lock;
     uint32_t t0 = micros();

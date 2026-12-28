@@ -14,7 +14,12 @@ struct FlashUrgent {
   FlashUrgent();
   ~FlashUrgent();
 };
+// The loop began a frame: a task that reads the storage waits when the next
+// one is late (also when it is the web server's own work, a level above the
+// loop, that keeps the loop waiting between two short reads).
+void flashFrame();
 #else
+inline void flashFrame() {}
 struct FlashUrgent {
   FlashUrgent() {}
   ~FlashUrgent() {}
