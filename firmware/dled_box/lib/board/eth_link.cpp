@@ -5,6 +5,8 @@
 #include <ETH.h>
 #include <Network.h>
 #include <SPI.h>
+#include <driver/gpio.h>
+#include <esp_timer.h>
 
 namespace dled {
 
@@ -33,6 +35,22 @@ void onEvent(arduino_event_id_t event) {
   }
 }
 
+// ETH.begin installs the GPIO interrupt service, which IDF does in its helper
+// task ipc1 with 1 KB of stack: with an interrupt on top of that (the chip's
+// INT line still waiting from before the restart, or the tick) it overflowed
+// and the box crashed in its first second (2026-12-28). So the line is quiet,
+// and it is done here right after a tick, with a whole ms until the next.
+void installGpioIsr(int irq) {
+  gpio_intr_disable((gpio_num_t)irq);
+  vTaskDelay(1);
+  int64_t t = esp_timer_get_time();
+  gpio_install_isr_service(0);  // ETH.begin finds it there
+  t = esp_timer_get_time() - t;
+  TaskHandle_t ipc = xTaskGetHandle("ipc1");
+  Serial.printf("GPIO interrupts: %d us, ipc1 had %u bytes of stack left\n", (int)t,
+                ipc ? (unsigned)uxTaskGetStackHighWaterMark(ipc) : 0);
+}
+
 }  // namespace
 
 bool EthLink::begin(const Board &b, const char *hostname) {
@@ -51,6 +69,7 @@ bool EthLink::begin(const Board &b, const char *hostname) {
       // ESP-IDF's own SPI driver (SPI2, DMA), not Arduino's SPIClass: with
       // that, the W5500's receive task and lwip's sends locked up under load
       // (Art-Net out plus the web socket: the loop hung in a UDP send)
+      installGpioIsr(b.irq);
       return ETH.begin(ETH_PHY_W5500, 1, b.cs, b.irq, b.rst, SPI2_HOST, b.sck, b.miso, b.mosi);
 #else
       return false;

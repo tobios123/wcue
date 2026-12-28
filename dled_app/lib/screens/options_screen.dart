@@ -112,13 +112,13 @@ class _OptionsScreenState extends State<OptionsScreen> {
   static String _updateNote(Map u) => switch ((u['channel'], u['state'])) {
         ('off', _) => 'new versions only come by hand',
         ('test', _) => 'this box takes test releases',
-        (_, 'loading') => 'getting ${u['version'] ?? 'a new version'}, the lights keep running',
-        (_, 'ready') => '${u['version'] ?? 'a new version'} starts at the next restart of the box',
-        (_, 'web app') => 'getting the web app of ${u['version'] ?? 'the new version'}',
+        (_, 'loading') => 'installing ${u['version'] ?? 'a new version'}: the lights may stop for a few minutes',
+        (_, 'ready') => '${u['version'] ?? 'a new version'} is in, the box restarts',
+        (_, 'web app') => 'installing the web app of ${u['version'] ?? 'the new version'}',
         (_, 'refused') => '${u['version'] ?? 'the new version'} did not work on this box, it stays on this one',
-        (_, 'failed') => 'could not get it, the box tries again by itself',
+        (_, 'failed') => 'could not get a new version, the box looks again when it starts',
         (_, 'current') => 'up to date',
-        _ => 'new versions start at a restart of the box',
+        _ => 'the box looks for a new version each time it starts',
       };
 
   void _onSession() {

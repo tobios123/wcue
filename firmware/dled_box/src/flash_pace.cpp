@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <esp_partition.h>
+#include <esp_task_wdt.h>
 #include <esp_timer.h>
 
 #include <atomic>
@@ -22,6 +23,8 @@ static constexpr uint32_t kLateMs = 32;    // 25 ms a frame
 static constexpr int64_t kAgainUs = 2000;  // a frame that stays late (the loop waits for something else): not after every read
 static std::atomic<uint32_t> frameAt{0};
 void flashFrame() { frameAt = millis(); }
+static std::atomic<uint32_t> busyAt{0};
+uint32_t flashBusyAt() { return busyAt; }
 
 // After each piece of work on the storage. LittleFS lets one task in at a
 // time, so one clock does for all; the loop's own saves don't pause.
@@ -39,6 +42,12 @@ static void pace(const esp_partition_t *p, int64_t from) {
   if (last - begun < kWorkUs && !late) return;
   int work = (int)((last - begun) / 1000);
   vTaskDelay(pdMS_TO_TICKS(work < kRestMs ? kRestMs : work > kRestMaxMs ? kRestMaxMs : work));
+  // with the pauses one library file can take longer than the watchdog's 15 s
+  // (it restarted the box in a big load, 2026-12-28); it does go on, piece by piece
+  if (esp_task_wdt_status(nullptr) == ESP_OK) {
+    esp_task_wdt_reset();
+    busyAt = millis();
+  }
   begun = last = rested = esp_timer_get_time();
 }
 

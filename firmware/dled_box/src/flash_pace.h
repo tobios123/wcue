@@ -7,6 +7,8 @@
 // _erase_range), so the loop gets its turn.
 #pragma once
 
+#include <stdint.h>
+
 #ifdef DLED_FLASH_PACE
 // The loop is about to use the storage itself (a save): whoever is in it
 // goes on without pauses, as the frames wait for the loop now.
@@ -18,8 +20,12 @@ struct FlashUrgent {
 // one is late (also when it is the web server's own work, a level above the
 // loop, that keeps the loop waiting between two short reads).
 void flashFrame();
+// millis() of the last pause in a job of a task the watchdog watches (the web
+// server's): it is busy with the storage, not hung. 0: none yet.
+uint32_t flashBusyAt();
 #else
 inline void flashFrame() {}
+inline uint32_t flashBusyAt() { return 0; }
 struct FlashUrgent {
   FlashUrgent() {}
   ~FlashUrgent() {}

@@ -648,6 +648,8 @@ static void onWs(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventType ty
             cmdMax = us;
             size_t k = n < sizeof(cmdMaxWhat) - 1 ? n : sizeof(cmdMaxWhat) - 1;
             memcpy(cmdMaxWhat, msg, k);
+            for (size_t i = 0; i < k; i++)  // plain text only: it goes into /api/status's JSON
+              if (cmdMaxWhat[i] < ' ' || cmdMaxWhat[i] > '~') cmdMaxWhat[i] = '?';
             cmdMaxWhat[k] = 0;
           }
         } else if (info->opcode == WS_BINARY) proto->onBinary(id, msg, n, now);
@@ -1297,13 +1299,19 @@ static void setupServer() {
         }
         if (!req->_tempObject || !*(bool *)req->_tempObject) return;
         // (the updater writes the same slot: refused until it is done)
-        if (index == 0 && (updater::busy() || !Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)))
-          Serial.println("update: no room, or another one runs");
+        if (index == 0) {
+          if (updater::busy() || !Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH))
+            Serial.println("update: no room, or another one runs");
+          else  // a cut-off upload must not stay "running": every later one failed until a restart
+            req->onDisconnect([] {
+              if (Update.isRunning()) Update.abort();
+            });
+        }
         if (Update.isRunning() && Update.write(data, len) != len) Update.abort();
         if (final && Update.isRunning()) Serial.printf("update %s\n", Update.end(true) ? "done" : "FAILED");
       });
   // POST /api/update?channel=off|stable|test: which releases the box takes
-  // by itself (updater.h); it looks at once
+  // by itself (updater.h), from its next start on
   server.on("/api/update", HTTP_POST, [](AsyncWebServerRequest *req) {
     if (!httpPinOk(req)) return sendPinErr(req);
     bool ok = req->hasParam("channel") && updater::setChannel(req->getParam("channel")->value().c_str());
@@ -1494,14 +1502,14 @@ static void guardTask(void *) {
   static constexpr int kBad = 4;  // probes in a row (15 s apart): about a minute
   int httpBad = 0, udpBad = 0;
   proveBuild();
-  updater::begin(DLED_FW_VERSION, [] { return eth.up(); });
+  updater::begin(DLED_FW_VERSION, [] { return eth.up(); }, [] { restartSoon = true; });
   uint32_t framesBefore = frameCount;
   vTaskDelay(pdMS_TO_TICKS(60000));  // the start (a show loaded, the network up)
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(15000));
     uint32_t frames = frameCount;
     // an update writes the flash for a while
-    if (Update.isRunning()) {
+    if (Update.isRunning() || updater::busy()) {
       httpBad = udpBad = 0;
       framesBefore = frames;
       continue;
@@ -1512,7 +1520,8 @@ static void guardTask(void *) {
     // a long job on the fixture library (an import, 1 MB at a time) keeps the
     // web server's task: busy, not hung, as long as its steps go on. On
     // 2026-12-27 this restarted a box that was loading its library.
-    bool libBusy = libBeat && millis() - libBeat < 10000;
+    uint32_t flash = flashBusyAt();
+    bool libBusy = (libBeat && millis() - libBeat < 10000) || (flash && millis() - flash < 10000);
     httpBad = guardHttp.step && !libBusy ? httpBad + 1 : 0;
     udpBad = guardUdp.step ? udpBad + 1 : 0;
     if (httpBad < kBad && udpBad < kBad) {
@@ -1671,6 +1680,12 @@ void setup() {
   // a loop that hangs (it did once, with the memory full) restarts the box
   // after 15 s, with a crash record in /api/status, instead of staying dead
   enableLoopWDT();
+  // The loop makes the frames: above async_tcp (10), below lwIP (18). At
+  // Arduino's 1 a long job in the web server's task (a library load packs
+  // and compares for seconds) kept the frames waiting on this core for up to
+  // 1.1 s (2026-12-28); now it goes on on the other core. The loop sleeps
+  // between its frames (delay(1)), so the tasks below it get their time.
+  vTaskPrioritySet(nullptr, 11);
   xTaskCreatePinnedToCore(guardTask, "guard", 4096, nullptr, 5, nullptr, tskNO_AFFINITY);
 }
 

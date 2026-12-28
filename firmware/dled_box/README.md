@@ -112,19 +112,26 @@ GPIO17 / 16 / 18, DMX 2 on GPIO38 / 39 / 40 (TX, enable, RX; DLED2_S3_PINS.md).
 
 ## Updates from GitHub
 
-The box can look for a release by itself (`src/updater.cpp`): a minute or two
-after a start, then once a day. Newer firmware goes into the other app slot in
-the background and runs **from the next start on**; the box never restarts
-itself for it. Once that firmware runs, the web app's changed files follow,
-each written next to the old one, checked and then put in its place (one too
-large for that, CanvasKit, goes through the free app slot). Files of an older
+The box can look for a release by itself (`src/updater.cpp`), **only when it
+starts**: in the first 5 minutes (a router may start with it), never while a
+show runs later on. The show runs meanwhile; a new release is installed at full
+speed there and then, and the lights may stop for it. Newer firmware goes into
+the other app slot and the box restarts into it. Once that firmware has proved
+itself, the web app's changed files are all fetched next to the old app and
+checked (one too large for that, CanvasKit, in the free app slot), and only
+then put in their places. A power cut before that leaves the old app; one
+during it is finished at the next start, without the network. When more changed
+than fits, the fonts, icons and the open library go in place one by one first,
+and the program itself after that in one go. A download that
+stops for 15 s, or is not done 15 minutes after the start, is given up until
+the next start. Files of an older
 version go, but never the owner's own fixture library
 (`library.local.json.gz`): no release has it.
 `GET /api/status` has it under `update` (`channel`, `state`, `version`,
 `error`).
 
 `POST /api/update?channel=...` (with the PIN, if the box has one) sets which
-releases a box takes; it looks at once:
+releases a box takes, from its next start on:
 
 | Channel | Takes |
 |---|---|

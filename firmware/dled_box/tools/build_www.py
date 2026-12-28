@@ -52,6 +52,9 @@ def main():
                 data = open(full, "rb").read()
                 if rel != "index.html":  # the default page stays plain
                     data = gzip.compress(data, 9, mtime=0)
+                    # Python versions disagree on the header's last byte (the
+                    # OS), and then every file looks changed to an update
+                    data = data[:9] + b"\xff" + data[10:]
                     rel += ".gz"
                 dst = os.path.join(OUT, rel)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)

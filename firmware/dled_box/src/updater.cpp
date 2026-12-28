@@ -10,6 +10,7 @@
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
 #include <esp_ota_ops.h>
+#include <esp_timer.h>
 #include <mbedtls/sha256.h>
 
 #include <atomic>
@@ -17,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "flash_pace.h"
 #include "release.h"
 #include "signature.h"
 
@@ -24,15 +26,17 @@ namespace updater {
 
 static constexpr char kKey[] = "-----BEGIN PUBLIC KEY-----\n" DLED_RELEASE_KEY "\n-----END PUBLIC KEY-----\n";
 static constexpr size_t kPiece = 4096;     // a flash sector
-static constexpr uint32_t kPauseMs = 400;  // after each piece written: the flash stalls both cores, the lights go first
+static constexpr uint32_t kBlock = 65536;  // erased in one go
+static constexpr uint32_t kLookMs = 5 * 60000;    // after the start: no new try later than this
+static constexpr uint32_t kGiveUpMs = 15 * 60000;  // after the start: a slow download ends here, the lights go first again
 static constexpr char kPart[] = "/www.part";        // a web app file on its way in
 static constexpr char kDone[] = "/www.release";     // the version /www is at
 static constexpr int kTries = 2;  // starts of one version that didn't last (one may be a power cut)
 
 static std::string running;
 static bool (*up)();
+static void (*restartBox)();
 static std::atomic<bool> writing{false};
-static TaskHandle_t self;
 static constexpr const char *kChannels[] = {"off", "stable", "test"};
 static std::atomic<int> channel{0};
 
@@ -47,6 +51,17 @@ static void say(const char *state, const std::string &error = "") {
 }
 
 bool busy() { return writing; }
+
+// While it installs: no other update, and no pauses for the lights in the
+// storage's work (flash_pace.h). Made before a look at Update.isRunning():
+// /update looks at busy() before it begins.
+struct Installing {
+  Installing() { writing = true; }
+  ~Installing() { writing = false; }
+  FlashUrgent fast;
+};
+
+static bool late(uint32_t ms) { return esp_timer_get_time() / 1000 > ms; }  // since the start
 
 void status(JsonObject o) {
   char st[sizeof sState], v[sizeof sVersion], e[sizeof sError];
@@ -121,6 +136,10 @@ static std::string get(const std::string &url, uint32_t max, uint8_t *buf, const
     size_t have = 0;
     err = "";
     for (;;) {
+      if (late(kGiveUpMs)) {
+        err = "too slow";
+        break;
+      }
       int n = esp_http_client_read(h, (char *)buf + have, kPiece - have);
       if (n < 0) err = "read";
       if (n <= 0) break;
@@ -153,31 +172,31 @@ static std::string assetUrl(const dled::Release &r, const std::string &name) {
 }
 
 // The firmware into the other slot; it runs from the next start on.
+// The next piece of a slot, erased a 64 KB block at a time: a sector at a time
+// is far slower, and the whole slot at once (esp_ota_begin with the size)
+// stops the box for 7 s, half of its watchdog's patience.
+static bool writeSlot(const esp_partition_t *p, uint32_t at, const uint8_t *d, size_t n) {
+  if (at % kBlock == 0 && esp_partition_erase_range(p, at, std::min(kBlock, p->size - at)) != ESP_OK) return false;
+  return esp_partition_write(p, at, d, n) == ESP_OK;
+}
+
 static std::string firmware(const dled::Release &r, uint8_t *buf) {
+  Installing now;
   const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
   if (!p || r.fw.size > p->size) return "no slot";
-  writing = true;  // before the look at Update: /update looks at busy() before it begins
-  struct Done {
-    ~Done() { writing = false; }
-  } done;
   if (Update.isRunning()) return "another update";
-  esp_ota_handle_t h = 0;
-  if (esp_ota_begin(p, OTA_WITH_SEQUENTIAL_WRITES, &h) != ESP_OK) return "slot";
+  if (esp_ota_get_boot_partition() != esp_ota_get_running_partition()) return "slot in use";  // the next start's
   Sha sha;
   uint32_t got = 0;
   std::string err = get(assetUrl(r, r.fw.name), r.fw.size, buf, [&](const uint8_t *d, size_t n) {
     sha.add(d, n);
+    bool ok = writeSlot(p, got, d, n);
     got += n;
-    bool ok = esp_ota_write(h, d, n) == ESP_OK;
-    vTaskDelay(pdMS_TO_TICKS(kPauseMs));
+    vTaskDelay(1);
     return ok;
   });
   if (err.empty() && (got != r.fw.size || sha.hex() != r.fw.sha256)) err = "hash";
-  if (!err.empty()) {
-    esp_ota_abort(h);
-    return err;
-  }
-  if (esp_ota_end(h) != ESP_OK) return "image";  // checks the image itself too
+  if (!err.empty()) return err;
   // counted before it can start: a version that never lasts is not fetched for ever
   Preferences pr;
   if (!pr.begin("updater", false)) return "nvs";
@@ -186,7 +205,7 @@ static std::string firmware(const dled::Release &r, uint8_t *buf) {
   bool kept = pr.putInt("tries", n) && pr.putString("tried", r.versionText.c_str());
   pr.end();
   if (!kept) return "nvs";
-  return esp_ota_set_boot_partition(p) == ESP_OK ? "" : "boot";
+  return esp_ota_set_boot_partition(p) == ESP_OK ? "" : "boot";  // checks the image itself too
 }
 
 static bool triedEnough(const std::string &version) {
@@ -205,7 +224,7 @@ static std::string fileHash(const std::string &path, uint8_t *buf) {
   size_t n;
   while ((n = f.read(buf, kPiece)) > 0) {
     sha.add(buf, n);
-    vTaskDelay(pdMS_TO_TICKS(5));
+    vTaskDelay(1);
   }
   f.close();
   return sha.hex();
@@ -223,7 +242,6 @@ static void listFiles(const std::string &dir, std::vector<std::string> &out) {
   }
 }
 
-static constexpr uint32_t kLarge = 256 << 10;    // smaller ones always fit twice
 static constexpr uint32_t kReserve = 256 << 10;  // left for the shows
 
 static std::string slotHash(const esp_partition_t *p, uint32_t size, uint8_t *buf) {
@@ -232,83 +250,97 @@ static std::string slotHash(const esp_partition_t *p, uint32_t size, uint8_t *bu
     uint32_t n = std::min<uint32_t>(kPiece, size - at);
     if (esp_partition_read(p, at, buf, n) != ESP_OK) return "";
     sha.add(buf, n);
-    vTaskDelay(pdMS_TO_TICKS(5));
+    vTaskDelay(1);
   }
   return sha.hex();
 }
 
-// A file too large to stand next to its old copy (CanvasKit, 2.9 MB): first
-// into the other app slot and checked there, then the old copy goes and this
-// one is written from the slot. Only those 2 minutes the box is without the
-// file; a power cut in them costs no second download.
-static std::string viaSlot(const dled::Release &r, const dled::ReleaseFile &w, const std::string &to, uint8_t *buf) {
+// The web app to the release's, in two halves, so that a power cut never
+// leaves an app of old and new files for longer than the next start:
+//   1. fetch: every changed file next to the old app (kNew, by its place in
+//      the release) or, one too large for that (CanvasKit, 2.9 MB), in the
+//      other app slot; checked; then the signed release itself as kPlan.
+//   2. commit: the files into their places. It needs no network and can be
+//      done again: a start that finds kPlan goes on with it first.
+static constexpr char kNew[] = "/www.new";
+static constexpr char kPlan[] = "/www.plan";
+
+static std::string staged(size_t i) { return std::string(kNew) + "/" + std::to_string(i); }
+
+static void dropPlan() {
+  LittleFS.remove(kPlan);
+  std::vector<std::string> left;
+  if (LittleFS.exists(kNew)) listFiles(kNew, left);
+  for (const std::string &p : left) LittleFS.remove(p.c_str());
+  LittleFS.rmdir(kNew);
+}
+
+static uint32_t fsFree() { return LittleFS.totalBytes() - LittleFS.usedBytes(); }
+
+static size_t indexOf(const dled::Release &r, const std::string &path) {
+  size_t i = 0;
+  while (i < r.www.size() && r.www[i].path != path) i++;
+  return i;
+}
+
+static std::string toSlot(const dled::Release &r, const dled::ReleaseFile &w, uint8_t *buf) {
   const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
   if (!p || w.size > p->size) return "no slot";
   if (esp_ota_get_boot_partition() != esp_ota_get_running_partition()) return "slot in use";  // the next start's
-  writing = true;
-  struct Done {
-    ~Done() { writing = false; }
-  } done;
   if (Update.isRunning()) return "another update";
-  if (slotHash(p, w.size, buf) != w.sha256) {
-    uint32_t at = 0;
-    std::string err = get(assetUrl(r, w.name), w.size, buf, [&](const uint8_t *d, size_t n) {
-      bool ok = esp_partition_erase_range(p, at, kPiece) == ESP_OK && esp_partition_write(p, at, d, n) == ESP_OK;
-      at += n;
-      vTaskDelay(pdMS_TO_TICKS(kPauseMs));
-      return ok;
-    });
-    if (!err.empty()) return err;
-    if (at != w.size || slotHash(p, w.size, buf) != w.sha256) return "hash";
-  }
+  if (slotHash(p, w.size, buf) == w.sha256) return "";
+  uint32_t at = 0;
+  std::string err = get(assetUrl(r, w.name), w.size, buf, [&](const uint8_t *d, size_t n) {
+    bool ok = writeSlot(p, at, d, n);
+    at += n;
+    vTaskDelay(1);
+    return ok;
+  });
+  if (!err.empty()) return err;
+  return at == w.size && slotHash(p, w.size, buf) == w.sha256 ? "" : "hash";
+}
+
+// From the slot into its place: the old copy goes first, there is no room for both.
+static std::string fromSlot(const dled::ReleaseFile &w, const std::string &to, uint8_t *buf) {
+  const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
+  if (!p || w.size > p->size || slotHash(p, w.size, buf) != w.sha256) return "slot";
+  LittleFS.remove(kPart);
   uint32_t old = 0;
   if (LittleFS.exists(to.c_str())) {
     File f = LittleFS.open(to.c_str(), "r");
     old = f ? f.size() : 0;
   }
-  if (LittleFS.totalBytes() - LittleFS.usedBytes() + old < w.size + kReserve) return "no room";
+  if (fsFree() + old < w.size + kReserve) return "no room";
   if (old && !LittleFS.remove(to.c_str())) return "remove";
   File f = LittleFS.open(kPart, "w", true);
   if (!f) return "file";
   for (uint32_t at = 0; at < w.size; at += kPiece) {
     uint32_t n = std::min<uint32_t>(kPiece, w.size - at);
     if (esp_partition_read(p, at, buf, n) != ESP_OK || f.write(buf, n) != n) return "write";
-    vTaskDelay(pdMS_TO_TICKS(150));
+    vTaskDelay(1);
   }
-  return "";
+  f.close();
+  return fileHash(kPart, buf) == w.sha256 ? "" : "hash";
 }
 
-// The web app to the release's: each file next to the old one, checked, then
-// in its place, so a power cut leaves every file whole, old or new.
-static std::string webApp(const dled::Release &r, uint8_t *buf) {
-  {
-    File f = LittleFS.exists(kDone) ? LittleFS.open(kDone, "r") : File();
-    if (f && f.readString() == r.versionText.c_str()) return "";
+static bool place(const std::string &from, const std::string &to) {
+  for (size_t i = 1; (i = to.find('/', i)) != std::string::npos; i++) LittleFS.mkdir(to.substr(0, i).c_str());
+  return LittleFS.rename(from.c_str(), to.c_str());
+}
+
+static std::string commit(const dled::Release &r, uint8_t *buf) {
+  std::vector<dled::ReleaseFile> large;
+  auto have = [&](const std::string &p) { return fileHash("/www" + p, buf); };
+  for (const dled::ReleaseFile &w : dled::changedFiles(r, have)) {
+    std::string from = staged(indexOf(r, w.path));
+    if (!LittleFS.exists(from.c_str())) large.push_back(w);
+    else if (fileHash(from, buf) != w.sha256) return "hash";
+    else if (!place(from, "/www" + w.path)) return "rename";
   }
-  say("web app");
-  for (const dled::ReleaseFile &w : dled::changedFiles(r, [&](const std::string &p) { return fileHash("/www" + p, buf); })) {
-    std::string to = "/www" + w.path, err;
-    LittleFS.remove(kPart);  // one that a power cut left
-    if (w.size > kLarge && LittleFS.totalBytes() - LittleFS.usedBytes() < w.size + kReserve) {
-      err = viaSlot(r, w, to, buf);
-    } else {
-      File f = LittleFS.open(kPart, "w", true);
-      if (!f) return "file";
-      err = get(assetUrl(r, w.name), w.size, buf, [&](const uint8_t *d, size_t n) {
-        bool ok = f.write(d, n) == n;
-        vTaskDelay(pdMS_TO_TICKS(kPauseMs));
-        return ok;
-      });
-    }
-    if (err.empty() && fileHash(kPart, buf) != w.sha256) err = "hash";  // as it is on the flash
-    if (err.empty()) {
-      for (size_t i = 1; (i = to.find('/', i)) != std::string::npos; i++) LittleFS.mkdir(to.substr(0, i).c_str());
-      if (!LittleFS.rename(kPart, to.c_str())) err = "rename";
-    }
-    if (!err.empty()) {
-      LittleFS.remove(kPart);
-      return err;
-    }
+  for (const dled::ReleaseFile &w : large) {  // after the renames: their old copies made room
+    std::string err = fromSlot(w, "/www" + w.path, buf);
+    if (err.empty() && !place(kPart, "/www" + w.path)) err = "rename";
+    if (!err.empty()) return err;
   }
   std::vector<std::string> all;
   listFiles("/www", all);
@@ -317,38 +349,144 @@ static std::string webApp(const dled::Release &r, uint8_t *buf) {
   File f = LittleFS.open(kDone, "w", true);
   if (!f || f.print(r.versionText.c_str()) != r.versionText.size()) return "file";
   f.close();
+  dropPlan();
   return "";
 }
 
+// The program itself, whose files belong together; the others (fonts, the
+// open library, icons, texts) work with an older or a newer one too.
+static bool program(const std::string &path) {
+  return path.compare(0, 8, "/assets/") != 0 || path.find("Manifest") != std::string::npos;
+}
+
+static bool isStaged(const dled::Release &r, const dled::ReleaseFile &w, uint8_t *buf) {
+  std::string p = staged(indexOf(r, w.path));
+  return LittleFS.exists(p.c_str()) && fileHash(p, buf) == w.sha256;
+}
+
+static std::string stage(const dled::Release &r, const dled::ReleaseFile &w, uint8_t *buf) {
+  if (isStaged(r, w, buf)) return "";
+  std::string to = staged(indexOf(r, w.path));
+  File f = LittleFS.open(to.c_str(), "w", true);
+  if (!f) return "file";
+  std::string err = get(assetUrl(r, w.name), w.size, buf, [&](const uint8_t *d, size_t n) {
+    bool ok = f.write(d, n) == n;
+    vTaskDelay(1);
+    return ok;
+  });
+  f.close();
+  if (err.empty() && !isStaged(r, w, buf)) err = "hash";  // as it is on the flash
+  return err;
+}
+
+static std::string webApp(const dled::Release &r, const std::string &text, uint8_t *buf) {
+  {
+    File f = LittleFS.exists(kDone) ? LittleFS.open(kDone, "r") : File();
+    if (f && f.readString() == r.versionText.c_str()) return "";
+  }
+  Installing now;
+  say("web app");
+  LittleFS.remove(kPart);
+  LittleFS.remove(kPlan);  // (the files a cut-off fetch left are used again)
+  LittleFS.mkdir(kNew);
+  std::vector<dled::ReleaseFile> todo;
+  std::string slot;  // the one that goes through the slot: the largest, when they don't all fit
+  for (bool apart = false;; apart = true) {
+    todo = dled::changedFiles(r, [&](const std::string &p) { return fileHash("/www" + p, buf); });
+    uint32_t need = 0, room = fsFree();
+    const dled::ReleaseFile *big = nullptr;
+    for (const dled::ReleaseFile &w : todo) {
+      if (isStaged(r, w, buf)) continue;
+      need += w.size;
+      if (!big || w.size > big->size) big = &w;
+    }
+    if (need + kReserve <= room) break;
+    if (big && need - big->size + kReserve <= room) {
+      slot = big->path;
+      break;
+    }
+    if (apart) return "no room";
+    // too much at once: the files that aren't the program go in place one by
+    // one, the program after that in one go
+    for (const dled::ReleaseFile &w : todo) {
+      if (program(w.path)) continue;
+      if (!isStaged(r, w, buf) && w.size + kReserve > fsFree()) return "no room";
+      std::string err = stage(r, w, buf);
+      if (err.empty() && !place(staged(indexOf(r, w.path)), "/www" + w.path)) err = "rename";
+      if (!err.empty()) return err;
+    }
+  }
+  for (const dled::ReleaseFile &w : todo) {
+    std::string err;
+    if (w.path == slot) {
+      LittleFS.remove(staged(indexOf(r, w.path)).c_str());
+      err = toSlot(r, w, buf);
+    } else {
+      err = stage(r, w, buf);
+    }
+    if (!err.empty()) return err;
+  }
+  File f = LittleFS.open(kPart, "w", true);
+  if (!f || f.write((const uint8_t *)text.data(), text.size()) != text.size()) return "file";
+  f.close();
+  if (!LittleFS.rename(kPart, kPlan)) return "rename";
+  return commit(r, buf);
+}
+
+static std::string readChecked(const std::string &text, dled::Release &r) {
+  return dled::readRelease(text, "esp32-s3-eth",
+                           [](const uint8_t *d, size_t n, const uint8_t *s, size_t sn) {
+                             return dled::verifySignature(kKey, d, n, s, sn);
+                           },
+                           r);
+}
+
+// A web app whose files were all here when the power went: finished, without
+// the network. One of another version than runs now is thrown away.
+static void finishPlan(uint8_t *buf) {
+  if (!LittleFS.exists(kPlan)) return;
+  Installing busyNow;
+  std::string text;
+  {
+    File f = LittleFS.open(kPlan, "r");
+    size_t n;
+    while (f && text.size() <= dled::kMaxRelease && (n = f.read(buf, kPiece)) > 0) text.append((const char *)buf, n);
+  }
+  dled::Release r;
+  dled::Version now;
+  if (!readChecked(text, r).empty() || !dled::parseVersion(running, now) || dled::compareVersions(r.version, now) != 0) {
+    dropPlan();
+    return;
+  }
+  say("web app");
+  std::string err = commit(r, buf);
+  if (!err.empty()) LittleFS.remove(kPlan);  // the look fetches what is missing
+  say(err.empty() ? "current" : "failed", err.empty() ? "" : "web app: " + err);
+}
+
 // The release file under [where] of the releases, read and checked.
-static std::string release(const char *where, dled::Release &r, uint8_t *buf) {
-  std::string file;
+static std::string release(const char *where, dled::Release &r, std::string &file, uint8_t *buf) {
+  file.clear();
   std::string err = get(std::string(DLED_RELEASE_URL) + where + "/" + dled::kProduct + ".release", dled::kMaxRelease,
                         buf, [&](const uint8_t *d, size_t n) {
                           file.append((const char *)d, n);
                           return true;
                         });
-  if (err.empty())
-    err = dled::readRelease(file, "esp32-s3-eth",
-                            [](const uint8_t *d, size_t n, const uint8_t *s, size_t sn) {
-                              return dled::verifySignature(kKey, d, n, s, sn);
-                            },
-                            r);
-  return err;
+  return err.empty() ? readChecked(file, r) : err;
 }
 
 // One look. True: done (nothing to do, or done it); false: again soon.
 static bool look(uint8_t *buf) {
-  static std::string ready;  // in the other slot, waiting for the next start
   bool test = channel == 2;
   say("checking");
   dled::Release r;
-  std::string err = release("latest/download", r, buf);
+  std::string text, err = release("latest/download", r, text, buf);
   if (test) {  // the newer of the two
     dled::Release t;
-    std::string e = release("download/test", t, buf);
+    std::string other, e = release("download/test", t, other, buf);
     if (e.empty() && (!err.empty() || dled::compareVersions(t.version, r.version) > 0)) {
       r = t;
+      text = other;
       err = "";
     }
   }
@@ -361,23 +499,19 @@ static bool look(uint8_t *buf) {
   portEXIT_CRITICAL(&mux);
   dled::Version now;
   if (dled::wanted(r, running, test)) {
-    if (ready == r.versionText) {
-      say("ready");
-      return true;
-    }
     if (triedEnough(r.versionText)) {
       say("refused", "didn't last");  // went back to the old version each time
       return true;
     }
     say("loading");
     err = firmware(r, buf);
-    if (err.empty()) ready = r.versionText;
     say(err.empty() ? "ready" : "failed", err.empty() ? "" : "firmware: " + err);
+    if (err.empty()) restartBox();  // into it; its web app follows after that start
     return err.empty();
   }
   // the web app follows its own firmware only
   if (dled::parseVersion(running, now) && dled::compareVersions(r.version, now) == 0) {
-    err = webApp(r, buf);
+    err = webApp(r, text, buf);
     if (!err.empty()) {
       say("failed", "web app: " + err);
       return false;
@@ -387,46 +521,43 @@ static bool look(uint8_t *buf) {
   return true;
 }
 
+// Only at the start, and at full speed: the lights may wait here (decided
+// 2026-12-28: new versions come out before the bar opens). The show runs from
+// the first second all the same; only a real download holds the lights up.
+static void work(uint8_t *buf) {
+  finishPlan(buf);
+  if (channel == 0) return say("off");
+  while (!late(kLookMs)) {
+    // the router may start together with the box
+    if (up() && look(buf)) return;
+    vTaskDelay(pdMS_TO_TICKS(up() ? 15000 : 1000));
+  }
+  if (!up()) say("failed", "no network");
+}
+
 static void task(void *) {
   uint8_t *buf = (uint8_t *)heap_caps_malloc(kPiece, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  int fails = 0;
-  vTaskDelay(pdMS_TO_TICKS(60000));  // the start has work of its own; a router may start with the box
-  while (buf) {
-    if (channel == 0) {
-      say("off");
-      ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-      continue;
-    }
-    if (!up()) {
-      vTaskDelay(pdMS_TO_TICKS(10000));
-      continue;
-    }
-    bool ok = false;
-    try {
-      ok = look(buf);
-    } catch (const std::bad_alloc &) {
-      say("failed", "memory");
-    }
-    fails = ok ? 0 : fails + 1;
-    uint32_t minutes = ok ? 24 * 60 : fails == 1 ? 5 : fails == 2 ? 30 : 6 * 60;
-    for (uint32_t i = 0; i < minutes; i++)
-      if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60000))) break;  // the channel was set: look now
+  try {
+    if (buf) work(buf);
+    else say("failed", "memory");
+  } catch (const std::bad_alloc &) {
+    say("failed", "memory");
   }
-  say("failed", "memory");
+  free(buf);
   vTaskDelete(nullptr);
 }
 
-void begin(const char *version, bool (*netUp)()) {
+void begin(const char *version, bool (*netUp)(), void (*restart)()) {
   running = version;
   up = netUp;
+  restartBox = restart;
   Preferences pr;
   if (pr.begin("updater", true)) {
     int c = pr.getInt("channel", 0);
     channel = c >= 0 && c <= 2 ? c : 0;
     pr.end();
   }
-  if (!channel) say("off");
-  xTaskCreatePinnedToCore(task, "updater", 10240, nullptr, 1, &self, 0);  // TLS needs the stack
+  xTaskCreatePinnedToCore(task, "updater", 10240, nullptr, 1, nullptr, 0);  // TLS needs the stack
 }
 
 bool setChannel(const char *name) {
@@ -438,8 +569,8 @@ bool setChannel(const char *name) {
     bool ok = pr.putInt("channel", i) > 0;
     pr.end();
     if (!ok) return false;
-    channel = i;
-    if (self) xTaskNotifyGive(self);
+    channel = i;  // counts from the next start on: nothing is fetched while a show runs
+    say(i ? "next start" : "off");
     return true;
   }
   return false;
@@ -450,7 +581,7 @@ bool setChannel(const char *name) {
 #else
 
 namespace updater {
-void begin(const char *, bool (*)()) {}
+void begin(const char *, bool (*)(), void (*)()) {}
 bool busy() { return false; }
 bool setChannel(const char *) { return false; }
 void status(JsonObject o) { o["state"] = "off"; }
