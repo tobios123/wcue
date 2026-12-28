@@ -116,7 +116,8 @@ The box can look for a release by itself (`src/updater.cpp`): a minute or two
 after a start, then once a day. Newer firmware goes into the other app slot in
 the background and runs **from the next start on**; the box never restarts
 itself for it. Once that firmware runs, the web app's changed files follow,
-each written next to the old one, checked and then put in its place.
+each written next to the old one, checked and then put in its place (one too
+large for that, CanvasKit, goes through the free app slot).
 `GET /api/status` has it under `update` (`channel`, `state`, `version`,
 `error`).
 

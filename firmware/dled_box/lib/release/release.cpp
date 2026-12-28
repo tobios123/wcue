@@ -144,15 +144,4 @@ std::vector<ReleaseFile> changedFiles(const Release &r, const std::function<std:
   return v;
 }
 
-bool filesFit(const std::vector<ReleaseFile> &files, uint32_t freeBytes, uint32_t reserve,
-              const std::function<uint32_t(const std::string &path)> &oldSize) {
-  int64_t room = (int64_t)freeBytes - reserve;
-  for (const ReleaseFile &f : files) {
-    room -= f.size;
-    if (room < 0) return false;
-    room += oldSize(f.path);
-  }
-  return true;
-}
-
 }  // namespace dled

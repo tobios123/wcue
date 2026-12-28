@@ -102,18 +102,6 @@ void test_changed_files() {
   TEST_ASSERT_EQUAL_STRING("/main.dart.js.gz", v[0].path.c_str());
 }
 
-void test_files_fit() {
-  Release r;
-  read(body(), r);
-  auto v = changedFiles(r, [](const std::string &) { return std::string(); });
-  auto same = [](const std::string &p) { return p == "/index.html" ? 10u : 500u; };
-  auto nothing = [](const std::string &) { return 0u; };
-  TEST_ASSERT_TRUE(filesFit(v, 600, 100, same));
-  TEST_ASSERT_FALSE(filesFit(v, 599, 100, same));  // both copies are there for a moment
-  TEST_ASSERT_FALSE(filesFit(v, 609, 100, nothing));
-  TEST_ASSERT_TRUE(filesFit(v, 610, 100, nothing));
-}
-
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_versions);
@@ -122,6 +110,5 @@ int main(int, char **) {
   RUN_TEST(test_wrong_content);
   RUN_TEST(test_wanted);
   RUN_TEST(test_changed_files);
-  RUN_TEST(test_files_fit);
   return UNITY_END();
 }

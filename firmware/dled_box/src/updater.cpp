@@ -224,6 +224,61 @@ static void listFiles(const std::string &dir, std::vector<std::string> &out) {
   }
 }
 
+static constexpr uint32_t kLarge = 256 << 10;    // smaller ones always fit twice
+static constexpr uint32_t kReserve = 256 << 10;  // left for the shows
+
+static std::string slotHash(const esp_partition_t *p, uint32_t size, uint8_t *buf) {
+  Sha sha;
+  for (uint32_t at = 0; at < size; at += kPiece) {
+    uint32_t n = std::min<uint32_t>(kPiece, size - at);
+    if (esp_partition_read(p, at, buf, n) != ESP_OK) return "";
+    sha.add(buf, n);
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
+  return sha.hex();
+}
+
+// A file too large to stand next to its old copy (CanvasKit, 2.9 MB): first
+// into the other app slot and checked there, then the old copy goes and this
+// one is written from the slot. Only those 2 minutes the box is without the
+// file; a power cut in them costs no second download.
+static std::string viaSlot(const dled::Release &r, const dled::ReleaseFile &w, const std::string &to, uint8_t *buf) {
+  const esp_partition_t *p = esp_ota_get_next_update_partition(nullptr);
+  if (!p || w.size > p->size) return "no slot";
+  if (esp_ota_get_boot_partition() != esp_ota_get_running_partition()) return "slot in use";  // the next start's
+  writing = true;
+  struct Done {
+    ~Done() { writing = false; }
+  } done;
+  if (Update.isRunning()) return "another update";
+  if (slotHash(p, w.size, buf) != w.sha256) {
+    uint32_t at = 0;
+    std::string err = get(assetUrl(r, w.name), w.size, buf, [&](const uint8_t *d, size_t n) {
+      bool ok = esp_partition_erase_range(p, at, kPiece) == ESP_OK && esp_partition_write(p, at, d, n) == ESP_OK;
+      at += n;
+      vTaskDelay(pdMS_TO_TICKS(kPauseMs));
+      return ok;
+    });
+    if (!err.empty()) return err;
+    if (at != w.size || slotHash(p, w.size, buf) != w.sha256) return "hash";
+  }
+  uint32_t old = 0;
+  if (LittleFS.exists(to.c_str())) {
+    File f = LittleFS.open(to.c_str(), "r");
+    old = f ? f.size() : 0;
+  }
+  if (LittleFS.totalBytes() - LittleFS.usedBytes() + old < w.size + kReserve) return "no room";
+  if (old && !LittleFS.remove(to.c_str())) return "remove";
+  File f = LittleFS.open(kPart, "w", true);
+  if (!f) return "file";
+  for (uint32_t at = 0; at < w.size; at += kPiece) {
+    uint32_t n = std::min<uint32_t>(kPiece, w.size - at);
+    if (esp_partition_read(p, at, buf, n) != ESP_OK || f.write(buf, n) != n) return "write";
+    vTaskDelay(pdMS_TO_TICKS(150));
+  }
+  return "";
+}
+
 // The web app to the release's: each file next to the old one, checked, then
 // in its place, so a power cut leaves every file whole, old or new.
 static std::string webApp(const dled::Release &r, uint8_t *buf) {
@@ -233,16 +288,20 @@ static std::string webApp(const dled::Release &r, uint8_t *buf) {
   }
   say("web app");
   for (const dled::ReleaseFile &w : dled::changedFiles(r, [&](const std::string &p) { return fileHash("/www" + p, buf); })) {
-    File f = LittleFS.open(kPart, "w", true);
-    if (!f) return "file";
-    std::string err = get(assetUrl(r, w.name), w.size, buf, [&](const uint8_t *d, size_t n) {
-      bool ok = f.write(d, n) == n;
-      vTaskDelay(pdMS_TO_TICKS(kPauseMs));
-      return ok;
-    });
-    f.close();
+    std::string to = "/www" + w.path, err;
+    LittleFS.remove(kPart);  // one that a power cut left
+    if (w.size > kLarge && LittleFS.totalBytes() - LittleFS.usedBytes() < w.size + kReserve) {
+      err = viaSlot(r, w, to, buf);
+    } else {
+      File f = LittleFS.open(kPart, "w", true);
+      if (!f) return "file";
+      err = get(assetUrl(r, w.name), w.size, buf, [&](const uint8_t *d, size_t n) {
+        bool ok = f.write(d, n) == n;
+        vTaskDelay(pdMS_TO_TICKS(kPauseMs));
+        return ok;
+      });
+    }
     if (err.empty() && fileHash(kPart, buf) != w.sha256) err = "hash";  // as it is on the flash
-    std::string to = "/www" + w.path;
     if (err.empty()) {
       for (size_t i = 1; (i = to.find('/', i)) != std::string::npos; i++) LittleFS.mkdir(to.substr(0, i).c_str());
       if (!LittleFS.rename(kPart, to.c_str())) err = "rename";

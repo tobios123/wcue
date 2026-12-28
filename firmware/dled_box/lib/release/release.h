@@ -71,10 +71,4 @@ bool wanted(const Release &r, const std::string &running, bool testChannel);
 // what opens the new app, so it changes once the rest is in.
 std::vector<ReleaseFile> changedFiles(const Release &r, const std::function<std::string(const std::string &path)> &have);
 
-// Whether [files] fit one after another, each written next to the old one
-// and then put in its place, with [reserve] bytes left for the shows.
-// [oldSize]: a path's size on the box now (0: not there).
-bool filesFit(const std::vector<ReleaseFile> &files, uint32_t freeBytes, uint32_t reserve,
-              const std::function<uint32_t(const std::string &path)> &oldSize);
-
 }  // namespace dled
