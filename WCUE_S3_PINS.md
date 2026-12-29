@@ -1,4 +1,6 @@
-# WCUE LED Box on the Waveshare ESP32-S3-ETH: pins for the piggyback PCB
+# WCUE Box 6320: pins for the piggyback PCB
+
+The WCUE Box 6320 has a Waveshare ESP32-S3-ETH inside.
 
 The piggyback PCB plugs on the board's Pico-style 40-pin header. The pins
 below are in the firmware (`firmware/wcue_box/platformio.ini`, env

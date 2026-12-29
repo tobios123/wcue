@@ -711,6 +711,10 @@ static void onWs(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventType ty
 // --- the mic (R70): an I2S MEMS mic (INMP441 / ICS-43434) or a line-in ADC
 #include <ESP_I2S.h>
 #include <esp_heap_caps.h>
+
+#ifndef WCUE_BOX_MODEL  // platformio.ini: what this hardware is called, the box's name until it gets another
+#define WCUE_BOX_MODEL "WCUE LED Box"
+#endif
 static I2SClass mic;
 static wcue::AudioProcessor *audioProc;
 
@@ -1617,7 +1621,7 @@ void setup() {
   protoLock = xSemaphoreCreateMutex();
   if (esp_reset_reason() == ESP_RST_POWERON) lockStuck.magic = hangNote.magic = 0;  // RTC memory: random after power on
   wcue::BoxInfo info;
-  info.name = "WCUE LED Box";
+  info.name = WCUE_BOX_MODEL;
   info.fw = WCUE_FW_VERSION;
   info.board = b.name;
   uint8_t mac[6];
@@ -1781,7 +1785,7 @@ static void pollUdp() {
     std::string name;
     {
       Lock lock;
-      name = proto->state().get("box/name") | "WCUE LED Box";
+      name = proto->state().get("box/name") | WCUE_BOX_MODEL;
     }
     JsonDocument d;
     d["wcue"] = 1;
@@ -1819,7 +1823,7 @@ void loop() {
     if (mdnsOn) {
       for (const char *type : {"dled", "wcue"}) {  // "dled": what the apps and nodes of 2.1.6 and before look for
         MDNS.addService(type, "tcp", 80);
-        MDNS.addServiceTxt(type, "tcp", "name", "WCUE LED Box");
+        MDNS.addServiceTxt(type, "tcp", "name", WCUE_BOX_MODEL);
         MDNS.addServiceTxt(type, "tcp", "fw", WCUE_FW_VERSION);
         MDNS.addServiceTxt(type, "tcp", "proto", String(wcue::kProtoVersion));
         MDNS.addServiceTxt(type, "tcp", "role", "box");

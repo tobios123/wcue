@@ -60,7 +60,7 @@ gain, AGC and scaling.
 | Environment | Board | Ethernet |
 |---|---|---|
 | `wt32-eth01` | WT32-ETH01 / WT32-ETH02 (classic ESP32), the boards here now | LAN8720 (RMII) |
-| `esp32-s3-eth` | Waveshare ESP32-S3-ETH (ESP32-S3R8, 8 MB PSRAM, 16 MB flash): the WCUE LED Box | W5500 (SPI) |
+| `esp32-s3-eth` | Waveshare ESP32-S3-ETH (ESP32-S3R8, 8 MB PSRAM, 16 MB flash): the WCUE Box 6320 | W5500 (SPI) |
 
 `lib/board/board.cpp` holds each board's pins; `lib/board/eth_link.*`
 starts whichever chip the board has. Nothing else names a pin. To add a

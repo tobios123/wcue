@@ -74,11 +74,25 @@ itself.
 
 ## The box
 
-<img src="docs/images/box-front.webp" width="520" alt="A 3D render of the box: line in, network, USB and two DMX sockets.">
+<img src="docs/images/box-front.webp" width="520" alt="A 3D render of the WCUE Box 6320: line in, network, USB and two DMX sockets.">
 
-*A 3D render of the housing, not a photo.*
+*The **WCUE Box 6320** (3D render, not a photo).*
 
-To build one yourself you need:
+### The number of a box
+
+Every box has a model name such as **Box-6320**. Each digit tells something
+about the hardware. The software is the same on every box.
+
+| Digit | In 6320 | Means |
+|---|---|---|
+| 1st | **6** | the year: 6 is 2026 |
+| 2nd | **3** | the feature level: a higher number has more hardware features |
+| 3rd | **2** | the DMX outputs: 1, 2 or 3 outputs with 3-pin XLR; 4, 5 or 6 for 1, 2 or 3 outputs with 5-pin XLR |
+| 4th | **0** | the revision, starting at 0 |
+
+### Build one yourself
+
+You need:
 
 - a **Waveshare ESP32-S3-ETH** board, on a network cable
 - a **3.3 V RS-485 driver** and an XLR connector for each DMX output
