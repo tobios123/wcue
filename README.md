@@ -41,7 +41,7 @@ so you can make a show at home and load it on a real box later.
 
 | Build a cue by touch | Set up an LED screen |
 |---|---|
-| ![The EDIT page: cues, a grid of lights, colours and faders](docs/images/edit.webp) | ![An LED screen split into four segments](docs/images/screen.webp) |
+| ![The EDIT page: cues, a grid of lights, colours and faders](docs/images/edit.webp) | ![The setup page of one 64 x 16 LED screen](docs/images/screen.webp) |
 
 ## Get the app
 
