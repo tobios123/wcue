@@ -692,11 +692,11 @@ int main(int argc, char **argv) {
       for (int u = 0; u < wcue::kUniverses; u++) {
         JsonVariantConst o = proto->state().get("outputs/" + std::to_string(u + 1));
         if (artnetOn && (o["artnet"] | (u == 0))) {  // Art-Net: universe 1 on by default
-          uint8_t pkt[lpd::kArtnetSize];
-          size_t n = lpd::artnetPacket(pkt, dmx[u], (uint16_t)(o["artnetUniverse"] | u), seq);
+          uint8_t pkt[netout::kArtnetSize];
+          size_t n = netout::artnetPacket(pkt, dmx[u], (uint16_t)(o["artnetUniverse"] | u), seq);
           sockaddr_in to{};
           to.sin_family = AF_INET;
-          to.sin_port = htons(lpd::kArtnetPort);
+          to.sin_port = htons(netout::kArtnetPort);
           to.sin_addr.s_addr = htonl(INADDR_BROADCAST);
           sendto(udp, (const char *)pkt, (int)n, 0, (sockaddr *)&to, sizeof to);
         }

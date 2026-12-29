@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-namespace lpd {
+namespace netout {
 
 constexpr uint16_t kArtnetPort = 6454, kSacnPort = 5568;
 constexpr size_t kArtnetSize = 18 + 512, kSacnSize = 126 + 512;
@@ -24,4 +24,4 @@ size_t sacnPacket(uint8_t out[kSacnSize], const uint8_t dmx[512], uint16_t unive
 // The multicast group of an sACN universe: 239.255.hi.lo.
 inline uint32_t sacnGroup(uint16_t universe) { return 0xefff0000u | universe; }
 
-}  // namespace lpd
+}  // namespace netout

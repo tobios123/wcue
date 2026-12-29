@@ -27,8 +27,7 @@ namespace wcue {
 #if defined(WCUE_BOARD_WT32_ETH01)
 
 // WT32-ETH01 / -ETH02: LAN8720 at PHY address 1, its oscillator switched on
-// by GPIO16, clock in on GPIO0, MDC 23, MDIO 18 (as the LPD-1 and the WCUE LED
-// bridge).
+// by GPIO16, clock in on GPIO0, MDC 23, MDIO 18.
 static const Board kBoard = {
     "WT32-ETH01", EthChip::Lan8720,
     /* phyAddr */ 1, /* mdc */ 23, /* mdio */ 18, /* phyPower */ 16,

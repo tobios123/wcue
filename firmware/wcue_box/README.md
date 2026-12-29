@@ -66,8 +66,8 @@ gain, AGC and scaling.
 starts whichever chip the board has. Nothing else names a pin. To add a
 board: a profile in `board.cpp` and an environment in `platformio.ini`.
 
-Built with Arduino core 3 (pioarduino): the LPD-1's core 2 has no W5500 in
-`ETH.h`. DMX and Art-Net use the LPD-1's code (`../lpd1/lib`) unchanged.
+Built with Arduino core 3 (pioarduino): core 2 has no W5500 in `ETH.h`.
+Art-Net and sACN out are in `../common/lib/netout`.
 
 ## Test on the WT32-ETH01 (now)
 
@@ -91,12 +91,6 @@ The protocol (from this folder):
 
 ```bash
 dart run tools/ws_check.dart wcue.local
-```
-
-The Art-Net copy (universe 0), from `dled_flutter`:
-
-```bash
-dart run tool/lpd_capture.dart <box IP> --ch 1-8
 ```
 
 ## Test on the ESP32-S3-ETH (when it arrives)

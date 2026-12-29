@@ -1,5 +1,5 @@
-// dmx_port.cpp -- see dmx_port.h. The DMX part is lpd::DmxOut's (after
-// SparkFunDMX in WLED, MIT; README "Credits"); RDM timing from ANSI E1.20
+// dmx_port.cpp -- see dmx_port.h. The DMX part is after SparkFunDMX
+// in WLED (MIT); RDM timing from ANSI E1.20
 // section 3: a controller's break 176-352 us and mark-after-break 12-88 us,
 // a reply starting within 2.8 ms of the request.
 

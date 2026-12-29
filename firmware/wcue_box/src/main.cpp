@@ -1443,7 +1443,7 @@ static void readOutputs() {
 }
 
 static void sendNetwork() {
-  static uint8_t art[lpd::kArtnetSize], sacn[lpd::kSacnSize];
+  static uint8_t art[netout::kArtnetSize], sacn[netout::kSacnSize];
   static uint8_t seq = 0;
   static uint8_t cid[16];
   if (!eth.up()) return;
@@ -1454,14 +1454,14 @@ static void sendNetwork() {
   seq = seq == 255 ? 1 : seq + 1;
   for (int u = 0; u < wcue::kUniverses; u++) {
     if (outCfg[u].artnet) {
-      size_t n = lpd::artnetPacket(art, dmx[u], outCfg[u].artnetUniverse, seq);
-      if (outCfg[u].artnetTo == IPAddress(0, 0, 0, 0)) udp.broadcastTo(art, n, lpd::kArtnetPort);
-      else udp.writeTo(art, n, outCfg[u].artnetTo, lpd::kArtnetPort);
+      size_t n = netout::artnetPacket(art, dmx[u], outCfg[u].artnetUniverse, seq);
+      if (outCfg[u].artnetTo == IPAddress(0, 0, 0, 0)) udp.broadcastTo(art, n, netout::kArtnetPort);
+      else udp.writeTo(art, n, outCfg[u].artnetTo, netout::kArtnetPort);
     }
     if (outCfg[u].sacn) {
-      size_t n = lpd::sacnPacket(sacn, dmx[u], outCfg[u].sacnUniverse, seq, cid, "WCUE LED Box");
-      uint32_t g = lpd::sacnGroup(outCfg[u].sacnUniverse);
-      udp.writeTo(sacn, n, IPAddress(g >> 24, g >> 16 & 255, g >> 8 & 255, g & 255), lpd::kSacnPort);
+      size_t n = netout::sacnPacket(sacn, dmx[u], outCfg[u].sacnUniverse, seq, cid, "WCUE LED Box");
+      uint32_t g = netout::sacnGroup(outCfg[u].sacnUniverse);
+      udp.writeTo(sacn, n, IPAddress(g >> 24, g >> 16 & 255, g >> 8 & 255, g & 255), netout::kSacnPort);
     }
   }
 }
@@ -1882,7 +1882,7 @@ void loop() {
       }
       if (u != joined && u >= 1 && u <= 63999) {
         joined = u;
-        uint32_t g = lpd::sacnGroup((uint16_t)u);
+        uint32_t g = netout::sacnGroup((uint16_t)u);
         sacnIn.stop();
         sacnIn.beginMulticast(IPAddress(g >> 24, g >> 16 & 255, g >> 8 & 255, g & 255), 5568);
       }

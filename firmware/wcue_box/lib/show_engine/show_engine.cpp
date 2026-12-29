@@ -574,8 +574,8 @@ float Engine::speedFactor(int pb) const {
   return std::pow(4.f, k) * std::pow(4.f, own);  // 1/4 .. 4 x each
 }
 
-// The cue clock of follow / wait cues (the chase speed), as the LPU measured
-// (lpd/DMX_ENGINE.md 10a): knob k > 0: 1 + 9k (x10 at full); k < 0: about
+// The cue clock of follow / wait cues (the chase speed), as measured on
+// the LPU: knob k > 0: 1 + 9k (x10 at full); k < 0: about
 // 0.48 (1 + k), standing still from -0.9; centre x1. PROPS > Speed on top.
 float Engine::cueFactor(int pb) const {
   auto s = soundKnob_.find(pb);
@@ -657,7 +657,7 @@ void Engine::startCue(int pb, int cue, uint32_t now, uint32_t fadeOverride) {
   if (p.htp) {
     // an LPU show: intensity fades from the level the playback remembers (the
     // cue it was on, also after a RELEASE; the first GO from 0), not from the
-    // output (lpd/DMX_ENGINE.md 8); Flash and Solo the same
+    // output, as the LPU; Flash and Solo the same
     r.dimFrom = r.memory;
     if (r.releasing) {  // GO during a RELEASE: on from the level it has faded to
       float rp = r.relFade ? clamp01((float)(now - r.relStart) / r.relFade) : 1;
@@ -782,7 +782,7 @@ std::string Engine::cmdPlayback(JsonVariantConst c, uint32_t now) {
     release(pb, now, false);
     return "";
   }
-  if (what == "memory") {  // an LPU show's intensity memory per slot (lpd/dled_replay.py sets the LPU's)
+  if (what == "memory") {  // an LPU show's intensity memory per slot
     Run &m = run_[pb];
     m.memory.clear();
     for (JsonPairConst v : c["levels"].as<JsonObjectConst>()) m.memory[std::atoi(v.key().c_str())] = v.value() | 0.f;
@@ -1320,7 +1320,7 @@ static int fxOrder(const std::string &dir, int i, int n) {
   return i;
 }
 
-// The playback speed knob on an LPU show's FX (the LPD-1's knobFactor):
+// The playback speed knob on an LPU show's FX:
 // turned right as the LPU, about 1 + 2k up to x2 from +0.5; turned left 1 + k,
 // slower down to standing at -1, never backwards (the user, 2026-10-29).
 float Engine::lpuKnob(int pb) const {
@@ -1333,8 +1333,8 @@ float Engine::lpuKnob(int pb) const {
   return right[i] + (right[i + 1] - right[i]) * (x - i);
 }
 
-// An FX from an LPU show, with the LPU's maths (lpd/DMX_ENGINE.md 4-7, as
-// firmware/lpd1/lib/engine): periods intensity 49.8 / b s, colour 99.6 / b,
+// An FX from an LPU show, with the LPU's maths, as measured on
+// it: periods intensity 49.8 / b s, colour 99.6 / b,
 // position 142.5 / b (b the signed speed byte; negative runs backwards);
 // added to the cue's value and clipped (intensity -1..1 x size; colour 0..1
 // on R G B only; pan / tilt -1..1 x size x 32767), each fixture at its phase.
@@ -1622,7 +1622,7 @@ void Engine::render(uint32_t now, uint8_t dmx[kUniverses][512]) {
   for (auto &l : fxLooks) applyFx(*l.look, outs, now, l.time, l.master);
   if (editing_) {
     // EDIT open: only the programmer, the playbacks give nothing (as Classic /
-    // the LPU, lpd/DMX_ENGINE.md 12); they run on underneath and come back
+    // the LPU); they run on underneath and come back
     for (auto &f : fix_) {
       resetOut(f.second, outs[f.first]);
     }

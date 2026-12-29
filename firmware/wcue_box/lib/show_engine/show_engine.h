@@ -143,7 +143,7 @@ class Engine {
     std::vector<int> fixtures;
     std::map<int, float> offsets;  // a fixture's own place in the cycle (0-1), as the LPU keeps it (imported shows)
     // an FX from Classic / an LPU: its own waveform, size and speed byte, run
-    // with the LPU's maths (lpd/DMX_ENGINE.md 4-7, the LPD-1's engine)
+    // with the LPU's maths
     int lpuWave = 0, lpuSpeed = 0, lpuSize = 0;
     std::vector<float> slots;  // beam steps: the levels to step through
   };
@@ -244,7 +244,7 @@ class Engine {
   float fader01(int pb) const;
   float speedFactor(int pb) const;
   float cueFactor(int pb) const;  // follow / wait cues: the knob as the LPU
-  float lpuKnob(int pb) const;    // an LPU show's FX: the knob as the LPU / LPD-1
+  float lpuKnob(int pb) const;    // an LPU show's FX: the knob as the LPU
 
   StateStore &st_;
   ChangeFn change_;

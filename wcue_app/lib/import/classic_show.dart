@@ -50,8 +50,8 @@ String libraryId(String maker, String model) {
 }
 
 /// A function code's Classic attribute for the import. Code 13 (and its fine
-/// 33) is custom 2 with record offset 48, as measured on the LPU
-/// (lpd/DMX_ENGINE.md 2); the shared table names it UV for Classic's faders.
+/// 33) is custom 2 with record offset 48, as measured on the LPU;
+/// the shared table names it UV for Classic's faders.
 String? _classicAttr(int c) => c == 0x13 || c == 0x33 ? 'Custom2' : attrForCode(c);
 
 /// A Classic profile (function codes) as GDTF attributes in channel order.

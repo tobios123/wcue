@@ -6,7 +6,7 @@
 
 #include <string.h>
 
-namespace lpd {
+namespace netout {
 
 namespace {
 
@@ -59,4 +59,4 @@ size_t sacnPacket(uint8_t out[kSacnSize], const uint8_t dmx[512], uint16_t unive
   return kSacnSize;
 }
 
-}  // namespace lpd
+}  // namespace netout

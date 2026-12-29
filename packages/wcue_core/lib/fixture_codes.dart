@@ -4,7 +4,7 @@
 // two digits per DMX channel = function code. The LPU stores each cue as a
 // 50-byte record per fixture with a fixed slot per fader (u16 little-endian;
 // pan / tilt signed around the centre), whatever the fixture's channel order
-// is. Measured from the LPU's DMX output: lpd/DMX_ENGINE.md section 2.
+// is. Measured from the LPU's DMX output.
 //
 // Source: analysis/FINDINGS.md 20.11 and dled_flutter/SHOW_FORMAT.md,
 // confirmed with app-saved cues (one fader per cue) on 2026-10-23.

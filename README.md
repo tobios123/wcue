@@ -109,7 +109,7 @@ updates come over the network and keep them.
 | `packages/` | the look and the shared code of the app |
 | [`firmware/wcue_box/`](firmware/wcue_box/README.md) | the box |
 | [`firmware/wcue_node/`](firmware/wcue_node/README.md) | a node for LED screens |
-| `firmware/common/`, `firmware/lpd1/lib/netout/` | code that box and node share |
+| `firmware/common/` | code that box and node share |
 | [WCUE_PROTOCOL.md](WCUE_PROTOCOL.md) | how app, box and nodes talk, open for your own software |
 
 Run the tests, from the top folder:

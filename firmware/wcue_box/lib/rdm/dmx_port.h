@@ -1,4 +1,4 @@
-// dmx_port.h -- one of the box's DMX ports: DMX512 out as lpd::DmxOut (a UART
+// dmx_port.h -- one of the box's DMX ports: DMX512 out (a UART
 // of its own, 250 kbaud 8N2, the break a 0 byte at a slower baud), and RDM over the same
 // line when the RS-485 driver's RO is wired to an RX pin and its DE + /RE to
 // the enable pin: send the request, switch the driver to receive, read the
