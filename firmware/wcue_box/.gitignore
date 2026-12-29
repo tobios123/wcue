@@ -1,0 +1,4 @@
+.pio/
+# the app's web build packed for the box (tools/build_www.py)
+data/www/
+wcue_web.zip

@@ -1,7 +1,7 @@
 # Builds the box's firmware and web app, the Windows app and the Android app
 # from a clean checkout. It publishes
 # nothing: the owner signs the result on their own PC
-# (firmware/dled_box/tools/release_publish.py).
+# (firmware/wcue_box/tools/release_publish.py).
 #   branch test/<name>  -> <VERSION>-test.<run number>
 #   tag v<VERSION>      -> <VERSION>
 name: Box release build
@@ -28,7 +28,7 @@ jobs:
           cache: true
       - name: App
         shell: bash
-        working-directory: dled_app
+        working-directory: wcue_app
         run: |
           V=$(cat ../VERSION)
           N=$V
@@ -40,7 +40,7 @@ jobs:
         run: |
           $dir = "windows/WCUE LED"
           New-Item -ItemType Directory windows | Out-Null
-          Copy-Item -Recurse dled_app/build/windows/x64/runner/Release $dir
+          Copy-Item -Recurse wcue_app/build/windows/x64/runner/Release $dir
           $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -property installationPath
           $crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC14*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
           foreach ($n in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
@@ -68,7 +68,7 @@ jobs:
       # Android only installs a higher number over a lower one: 2.1.3 is
       # 20103000, its test builds come just before it
       - name: App
-        working-directory: dled_app
+        working-directory: wcue_app
         run: |
           V=$(cat ../VERSION)
           IFS=. read -r A B C <<< "$V"
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: dled_app/build/app/outputs/flutter-apk/app-release.apk
+          path: wcue_app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
   build:
@@ -106,22 +106,22 @@ jobs:
           python-version: "3.12"
       - run: pip install platformio cryptography
       - name: App
-        working-directory: dled_app
+        working-directory: wcue_app
         run: |
           flutter pub get
           flutter test
           flutter build web --release --no-web-resources-cdn --pwa-strategy=none
       - name: Firmware
-        working-directory: firmware/dled_box
+        working-directory: firmware/wcue_box
         run: |
           python tools/build_www.py
           python -m unittest tools/test_release_sign.py
           python -m platformio test -e native
-          PLATFORMIO_BUILD_FLAGS="'-D DLED_FW_VERSION=\"$V\"'" python -m platformio run -e esp32-s3-eth
+          PLATFORMIO_BUILD_FLAGS="'-D WCUE_FW_VERSION=\"$V\"'" python -m platformio run -e esp32-s3-eth
       - name: Collect
         run: |
           mkdir box
-          cp firmware/dled_box/.pio/build/esp32-s3-eth/firmware.bin firmware/dled_box/dled_web.zip box/
+          cp firmware/wcue_box/.pio/build/esp32-s3-eth/firmware.bin firmware/wcue_box/wcue_web.zip box/
           echo "$V" > box/version.txt
           echo "$GITHUB_SHA" > box/commit.txt
       - uses: actions/upload-artifact@v4

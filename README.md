@@ -12,33 +12,35 @@ it.
 
 | Folder | What |
 |---|---|
-| `dled_app/` | the app (Flutter) |
+| `wcue_app/` | the app (Flutter) |
 | `packages/` | the look and shared code of the app |
-| `firmware/dled_box/` | the box: Waveshare ESP32-S3-ETH ([README](firmware/dled_box/README.md)) |
-| `firmware/dled_node/` | a node for LED screens |
+| `firmware/wcue_box/` | the box: Waveshare ESP32-S3-ETH ([README](firmware/wcue_box/README.md)) |
+| `firmware/wcue_node/` | a node for LED screens |
 | `firmware/common/`, `firmware/lpd1/lib/netout/` | code they share |
-| [DLED2_PROTOCOL.md](DLED2_PROTOCOL.md) | how app, box and nodes talk |
-| [DLED2_S3_PINS.md](DLED2_S3_PINS.md) | the box's pins |
+| [WCUE_PROTOCOL.md](WCUE_PROTOCOL.md) | how app, box and nodes talk |
+| [WCUE_S3_PINS.md](WCUE_S3_PINS.md) | the box's pins |
 
-The project was called DLED 2 before; many names in the code, `dled.local`
-and the file formats still say so. Some notes point to plans that are not in
-this repository.
+The project was called DLED 2 before. The old name is left where something
+in use depends on it: `dled.local`, `_dled._tcp`, `DLED?` and `X-DLED-PIN`
+work next to the new ones, the Android app's ID and the Windows app's
+settings folder stay, and shows and the fixture library hold it in a few
+places. Some notes point to plans that are not in this repository.
 
 ## Build
 
 ```bash
-cd dled_app && flutter test && flutter build web --release --no-web-resources-cdn --pwa-strategy=none
-cd ../firmware/dled_box && python tools/build_www.py
+cd wcue_app && flutter test && flutter build web --release --no-web-resources-cdn --pwa-strategy=none
+cd ../firmware/wcue_box && python tools/build_www.py
 python -m platformio test -e native
 python -m platformio run -e esp32-s3-eth
 ```
 
 How a release is made and how a box takes it:
-[firmware/dled_box/README.md](firmware/dled_box/README.md#updates-from-github).
+[firmware/wcue_box/README.md](firmware/wcue_box/README.md#updates-from-github).
 
 ## Licence
 
 GPL-3.0 ([LICENSE](LICENSE)). It has parts of others: WLED's effects and
 palettes (notices in the files, [PALETTES_CREDITS.md](PALETTES_CREDITS.md)),
 miniz, and fixtures from QLC+ and the Open Fixture Library
-([OPEN_LIBRARY.md](dled_app/assets/library/OPEN_LIBRARY.md)).
+([OPEN_LIBRARY.md](wcue_app/assets/library/OPEN_LIBRARY.md)).

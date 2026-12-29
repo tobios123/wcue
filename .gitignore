@@ -12,6 +12,7 @@ __pycache__/
 *.key
 *.show
 *.dled.json
+*.wcue.json
 *.local.*
 shows/
 backups/
