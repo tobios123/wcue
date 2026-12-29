@@ -69,6 +69,9 @@ class BoxReply {
         code = '',
         field = '';
   const BoxReply.err(this.code, [this.field = '']) : ok = false;
+
+  /// Nothing heard: the box may have done it all the same.
+  bool get noAnswer => code == 'timeout' || code == 'lost';
 }
 
 class BoxClient extends ChangeNotifier {
@@ -446,15 +449,16 @@ class BoxClient extends ChangeNotifier {
 
   void _sendJson(Map<String, dynamic> m) => _link?.send(jsonEncode(m));
 
-  /// Sends a command and waits for the box's ok / err (5 s at most). The
-  /// change itself arrives as a push and updates [state].
+  /// Sends a command and waits for the box's ok / err: 5 s at most, a minute
+  /// for a show file (the box writes a big one for seconds). The change
+  /// itself arrives as a push and updates [state].
   Future<BoxReply> command(Map<String, dynamic> m) {
     if (_link == null) return Future.value(const BoxReply.err('lost'));
     final id = _nextId++;
     final c = Completer<BoxReply>();
     _waiting[id] = c;
     _sendJson({...m, 'id': id});
-    return c.future.timeout(const Duration(seconds: 5), onTimeout: () {
+    return c.future.timeout(Duration(seconds: m['t'] == 'show' ? 60 : 5), onTimeout: () {
       _waiting.remove(id);
       return const BoxReply.err('timeout');
     });
@@ -487,6 +491,18 @@ class BoxClient extends ChangeNotifier {
     _faderTimer ??= Timer(const Duration(milliseconds: 20), _flushFaders);
   }
 
+  /// The master, 0..1: the level of all output. Coalesced.
+  void master(double value) {
+    _master = (value.clamp(0.0, 1.0) * 65535).round();
+    _masterTimer ??= Timer(const Duration(milliseconds: 40), () {
+      _masterTimer = null;
+      _sendJson({'t': 'master', 'v': _master});
+    });
+  }
+
+  int _master = 65535;
+  Timer? _masterTimer;
+
   void _flushFaders() {
     _faderTimer = null;
     if (_faders.isEmpty || _link == null) return;
@@ -518,6 +534,7 @@ class BoxClient extends ChangeNotifier {
     _retry?.cancel();
     _watch?.cancel();
     _faderTimer?.cancel();
+    _masterTimer?.cancel();
     _sub?.cancel();
     _link?.close();
     super.dispose();

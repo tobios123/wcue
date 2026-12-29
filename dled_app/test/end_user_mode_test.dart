@@ -69,7 +69,7 @@ void main() {
       await start(t, size: size);
       expect(buttons(t, on: false), isEmpty);
       final tile = t.getRect(find.byType(PlaybackTile).first), fader = t.getRect(find.byType(FaderStrip).first);
-      await setEndUserMode(true);
+      endUserMode.value = true;
       await t.pump();
       expect(buttons(t, on: false), ['PATCH', 'OPTIONS', 'EDIT', 'RENAME', 'SWAP', 'PROPS', '+']);
       expect(buttons(t, on: true), ['RELEASE', '1', '2', 'BLACKOUT']);
@@ -102,14 +102,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('INTERFACE'));
     await t.pump();
-    await t.tap(find.text('END USER'));
+    await t.tap(find.text('END USER').first); // Mode; Start in has one too
     await t.pumpAndSettle();
     expect(find.byType(OptionsScreen), findsNothing);
     expect(buttons(t, on: false), contains('PATCH'));
-    endUserMode.value = false; // kept on the device: on again at the next start
-    await loadEndUserMode();
-    await t.pump();
-    expect(endUserMode.value, isTrue);
     await t.longPress(find.text('OPTIONS'));
     await t.pumpAndSettle();
     expect(endUserMode.value, isFalse);
@@ -118,7 +114,7 @@ void main() {
 
   testWidgets('a PIN: a wrong one stays, the right one goes back', (t) async {
     await start(t, pin: true);
-    await setEndUserMode(true);
+    endUserMode.value = true;
     await t.pump();
     for (final ok in [false, true]) {
       await t.longPress(find.text('OPTIONS'));
@@ -138,7 +134,7 @@ void main() {
 
   testWidgets('box gone: holding OPTIONS goes back, a tap still asks the PIN', (t) async {
     await start(t, pin: true);
-    await setEndUserMode(true);
+    endUserMode.value = true;
     c.linkState = LinkState.lost;
     await t.pump();
     await t.longPress(find.text('OPTIONS'));
@@ -148,11 +144,42 @@ void main() {
     await stop(t);
   });
 
-  test('?developer / --developer turns the mode off for good', () async {
-    await setEndUserMode(true);
-    await loadEndUserMode(developer: true);
-    expect(endUserMode.value, isFalse);
+  testWidgets('Start in: DEVELOPER or END USER, whatever the mode was left in', (t) async {
+    await start(t);
+    await t.tap(find.text('OPTIONS'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('INTERFACE'));
+    await t.pump();
+    expect(find.text('LAST MODE'), findsNothing);
+    await t.tap(find.text('END USER').last);
+    await t.pumpAndSettle();
+    expect(endUserMode.value, isFalse); // from the next time on
+    for (final left in [false, true]) {
+      endUserMode.value = left;
+      startInEndUser.value = false;
+      await loadEndUserMode();
+      expect((startInEndUser.value, endUserMode.value), (true, true));
+    }
+    await t.tap(find.text('DEVELOPER').last);
+    await t.pumpAndSettle();
+    endUserMode.value = true;
+    await loadEndUserMode();
+    expect((startInEndUser.value, endUserMode.value), (false, false));
+    await stop(t);
+  });
+
+  test('a device left in END USER by an app from before Start in stays so', () async {
+    SharedPreferences.setMockInitialValues({'dled.endUser': true});
+    await loadEndUserMode();
+    expect((startInEndUser.value, endUserMode.value), (true, true));
+    await setStartInEndUser(false);
     await loadEndUserMode();
     expect(endUserMode.value, isFalse);
+  });
+
+  test('?developer / --developer: DEVELOPER this time', () async {
+    await setStartInEndUser(true);
+    await loadEndUserMode(developer: true);
+    expect((startInEndUser.value, endUserMode.value), (true, false));
   });
 }

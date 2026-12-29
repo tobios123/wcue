@@ -1,10 +1,12 @@
-// A release of the Windows app, as firmware/dled_box/tools/release_publish.py
+// A release of the Windows or the Android app, as firmware/dled_box/tools/release_publish.py
 // signs it, in the same form as the box's (firmware/dled_box/lib/release):
 // the first line is the signature (base64, ECDSA P-256 over SHA-256, DER),
 // the rest is the manifest (JSON), signed byte for byte:
 //
 //   {"product":"wcue-windows","channel":"stable","version":"2.1.4",
 //    "zip":{"file":"wcue-led-windows.zip","size":14910469,"sha256":"<64 hex>"}}
+//
+// Android: "wcue-android", with "apk" for "zip".
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -17,8 +19,9 @@ import 'package:pointycastle/signers/ecdsa_signer.dart';
 import 'package:pointycastle/api.dart' show PublicKeyParameter;
 
 const kAppProduct = 'wcue-windows';
+const kAndroidProduct = 'wcue-android';
 const kMaxAppRelease = 4 * 1024;
-const kMaxAppZip = 100 * 1024 * 1024;
+const kMaxAppZip = 200 * 1024 * 1024;
 
 class AppRelease {
   final String version, file, sha256;
@@ -29,7 +32,8 @@ class AppRelease {
 /// Reads a release file; throws [FormatException] when it is not a full
 /// release of this app, signed with [key] (base64 SubjectPublicKeyInfo).
 /// The signature comes first: nothing of an unsigned file is looked at.
-AppRelease readAppRelease(Uint8List raw, String key) {
+AppRelease readAppRelease(Uint8List raw, String key, {String product = kAppProduct}) {
+  final kind = product == kAndroidProduct ? 'apk' : 'zip';
   final nl = raw.indexOf(10);
   if (raw.length > kMaxAppRelease || nl < 1) throw const FormatException('format');
   final body = Uint8List.sublistView(raw, nl + 1);
@@ -41,20 +45,20 @@ AppRelease readAppRelease(Uint8List raw, String key) {
   }
   if (!good) throw const FormatException('signature');
   final m = jsonDecode(utf8.decode(body));
-  final z = m is Map ? m['zip'] : null;
-  if (m is! Map || m['product'] != kAppProduct || m['channel'] != 'stable') throw const FormatException('product');
+  final z = m is Map ? m[kind] : null;
+  if (m is! Map || m['product'] != product || m['channel'] != 'stable') throw const FormatException('product');
   final v = '${m['version']}';
   if (!RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$').hasMatch(v)) throw const FormatException('version');
-  if (z is! Map) throw const FormatException('zip');
+  if (z is! Map) throw FormatException(kind);
   final file = z['file'], size = z['size'], sha = z['sha256'];
   if (file is! String ||
-      !RegExp(r'^[\w-]+\.zip$').hasMatch(file) ||
+      !RegExp('^[\\w-]+\\.$kind\$').hasMatch(file) ||
       size is! int ||
       size < 1 ||
       size > kMaxAppZip ||
       sha is! String ||
       !RegExp(r'^[0-9a-f]{64}$').hasMatch(sha)) {
-    throw const FormatException('zip');
+    throw FormatException(kind);
   }
   return AppRelease(version: v, file: file, size: size, sha256: sha);
 }

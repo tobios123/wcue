@@ -35,6 +35,10 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        val installer = AppInstaller(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dled/update").setMethodCallHandler { call, result ->
+            if (call.method == "install") installer.install(call.argument<String>("path")!!, result) else result.notImplemented()
+        }
     }
 
     private fun localNetwork(ask: Boolean, result: MethodChannel.Result) {

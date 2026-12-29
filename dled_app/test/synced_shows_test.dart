@@ -1,7 +1,8 @@
 // SYNCED SHOWS (OPTIONS > SHOW FILES): the list from GitHub, by place; OPEN
-// keeps the box's show first and never writes over a show file; no internet
+// replaces the box's show and never writes over a show file; no internet
 // shows no error and changes nothing.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -75,6 +76,8 @@ void main() {
     List<String> files, {
     Map<String, String> errors = const {},
     int put = 200,
+    String fw = '2.1.6',
+    Duration slow = Duration.zero,
   }) async {
     final got = <String>[];
     final link = _Link();
@@ -95,7 +98,7 @@ void main() {
       't': 'snapshot',
       'rev': 1,
       'state': {
-        'box': {'shows': files},
+        'box': {'shows': files, 'fw': fw},
         'show': {'name': 'Now', 'dirty': false},
       },
     });
@@ -106,7 +109,8 @@ void main() {
       if (m['t'] != 'show') return;
       got.add('${m['do']} ${m['name']}${m['free'] == true ? ' free' : ''}');
       final e = errors[m['do']];
-      link.box({'t': e == null ? 'ok' : 'err', 'id': m['id'], 'code': ?e});
+      void answer() => link.box({'t': e == null ? 'ok' : 'err', 'id': m['id'], 'code': ?e});
+      slow == Duration.zero ? answer() : Timer(slow, answer);
     };
     return (c, got);
   }
@@ -126,30 +130,30 @@ void main() {
     expect(freeShowName('A', {}), 'A');
     expect(freeShowName('A', {'A'}), 'A (2)');
     expect(freeShowName('A', {'A', 'A (2)'}), 'A (3)');
-    expect(freeShowName('A', {'A', 'A kept'}, ' kept'), 'A kept (2)');
     expect(freeShowName('x' * 32, {'x' * 32}).length, 32);
   });
 
-  test('OPEN keeps the current show, loads, saves under a free name', () async {
-    var (c, got) = await box(['Now']);
-    expect(await _net(_index()).open(c, friday), '');
-    expect(got, ['keep null', 'PUT /api/show Friday', 'save_as Friday free']);
-    (c, got) = await box(['Now', 'Friday']);
-    expect(await _net(_index()).open(c, friday), '');
-    expect(got, ['keep null', 'PUT /api/show Friday', 'save_as Friday free']); // the box picks "(2)"
+  test('OPEN replaces the current show and saves it under a free name', () async {
+    for (final files in [
+      ['Now'],
+      ['Now', 'Friday'],
+    ]) {
+      final (c, got) = await box(files);
+      expect(await _net(_index()).open(c, friday), '');
+      expect(got, ['PUT /api/show Friday', 'save_as Friday free']); // the box picks "(2)", no copy of Now
+    }
   });
 
-  test('a box from before keep: a copy every time', () async {
-    final (c, got) = await box(['Now', 'Friday'], errors: {'keep': 'value'});
-    expect(await _net(_index()).open(c, friday), '');
-    expect(got, ['keep null', 'save_as Now kept', 'PUT /api/show Friday (2)', 'save_as Friday (2) free']);
+  test('a box that does not know free: no show file is written over', () async {
+    for (final fw in ['2.1.4', '2.0.0-dev', '']) {
+      final (c, got) = await box(['Now', 'Friday'], fw: fw);
+      expect(await _net(_index()).open(c, friday), '');
+      expect(got, ['PUT /api/show Friday (2)', 'save_as Friday (2) free']);
+    }
   });
 
-  test('nothing changes when it can not be kept, read or fetched', () async {
-    var (c, got) = await box(['Now'], errors: {'keep': 'full'});
-    expect(await _net(_index()).open(c, friday), contains('Nothing has changed'));
-    expect(got, ['keep null']);
-    (c, got) = await box(['Now']);
+  test('nothing changes when it can not be read or fetched', () async {
+    final (c, got) = await box(['Now']);
     expect(
       await _net(_index()).open(c, readSyncedList(_index(sha: 'y')).first.shows.first),
       contains('Nothing has changed'),
@@ -158,6 +162,46 @@ void main() {
     expect(await off.open(c, friday), contains('needs internet'));
     expect(await off.list(), isNull);
     expect(got, isEmpty);
+  });
+
+  test('loaded but not saved: says so', () async {
+    var (c, _) = await box(['Now'], errors: {'save_as': 'full'});
+    expect(await _net(_index()).open(c, friday), contains('could not be saved'));
+    (c, _) = await box(['Now'], errors: {'save_as': 'lost'});
+    expect(await _net(_index()).open(c, friday), contains('is loaded. The box did not answer'));
+  });
+
+  // the S3 took more than 5 s to write 115 kB (2026-12-28): that is
+  // no error, the page says what goes on and nothing else starts meanwhile
+  testWidgets('a slow box: saving is shown, no error', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    SyncedShows.instance = _net(_index());
+    final (c, got) = (await t.runAsync(() => box(['Now'], slow: const Duration(seconds: 20))))!;
+    addTearDown(c.disconnect);
+    await t.pumpWidget(MaterialApp(home: OptionsScreen(client: c)));
+    await settle(t);
+    await t.tap(find.text('Friday'));
+    await t.pump(const Duration(milliseconds: 400));
+    for (final (press, says) in [('OPEN', 'saving Friday ...'), ('SAVE', 'saving Now ...')]) {
+      got.clear();
+      await t.tap(find.text(press));
+      await settle(t);
+      expect(find.text(says), findsOneWidget);
+      final sent = got.length;
+      await t.tap(find.text('SAVE'), warnIfMissed: false); // waits its turn
+      await t.pump(const Duration(seconds: 10)); // twice the old limit
+      expect(find.text(says), findsOneWidget);
+      expect(got.length, sent);
+      await t.pump(const Duration(seconds: 11));
+      await settle(t);
+      expect(find.textContaining(' ...'), findsNothing);
+      expect(find.textContaining('did not answer'), findsNothing);
+      expect(find.textContaining('timeout'), findsNothing);
+    }
+    await t.pumpWidget(const SizedBox());
   });
 
   for (final size in const [Size(1280, 800), Size(740, 360)]) {

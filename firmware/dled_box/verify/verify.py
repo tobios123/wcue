@@ -294,7 +294,9 @@ def code_facts():
         # libRequest (the fixture library) runs before it without the lock:
         # it takes Lock twice, one after the other (never nested), as the
         # model's tcp handler takes it once; the library is async_tcp's alone
-        "onWs takes Lock first (after libRequest)": r"static void onWs\([^)]*\)\s*\{\s*if \(libRequest\(client, type, arg, data, len\)\) return;\s*Lock lock;",
+        # showRequest (the show files) the same: Lock for each look at the
+        # state, never nested, and /shows is async_tcp's alone
+        "onWs takes Lock first (after libRequest, showRequest)": r"static void onWs\([^)]*\)\s*\{\s*if \(libRequest\(client, type, arg, data, len\) \|\| showRequest\(client, type, arg, data, len\)\) return;\s*Lock lock;",
         "onNodeWs takes Lock first": r"static void onNodeWs\([^)]*\)\s*\{\s*Lock lock;",
         "WsSink::text: the client looked up, behind.push_back, cl->text": r"void text\(int c, const std::string &m\) override \{\s*AsyncWebSocketClient \*cl = (ws\.client\(\(uint32_t\)c\)|wsClients\.get\(c\));",
     }

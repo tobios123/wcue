@@ -73,8 +73,11 @@ jobs:
           V=$(cat ../VERSION)
           IFS=. read -r A B C <<< "$V"
           N=$((A * 10000000 + B * 100000 + C * 1000))
-          if [ "$GITHUB_REF_TYPE" != tag ]; then N=$((N - 1000 + GITHUB_RUN_NUMBER % 1000)); fi
-          flutter build apk --release --build-name "$V" --build-number "$N"
+          T=$V
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            N=$((N - 1000 + GITHUB_RUN_NUMBER % 1000)); T="$V-test.$GITHUB_RUN_NUMBER"
+          fi
+          flutter build apk --release --build-name "$V" --build-number "$N" --dart-define "WCUE_VERSION=$T"
       - uses: actions/upload-artifact@v4
         with:
           name: android

@@ -11,7 +11,10 @@ import 'package:dled_app/proto/app_release.dart';
 import 'package:dled_app/proto/app_update.dart';
 import 'package:dled_app/proto/app_update_io.dart';
 import 'package:dled_app/proto/box_client.dart';
+import 'package:dled_app/proto/end_user_mode.dart';
 import 'package:dled_app/screens/options_screen.dart';
+import 'package:dled_app/screens/playback_screen.dart';
+import 'package:dled_ui/dled_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pointycastle/asn1.dart';
@@ -45,7 +48,7 @@ Uint8List zipOf(Map<String, String> files) {
 void main() {
   final (key, pub) = newKey(1);
   final (other, _) = newKey(2);
-  final app = zipOf({'WCUE LED/dled_app.exe': 'new', 'WCUE LED/data/a.txt': 'a'});
+  final app = zipOf({'WCUE LED/wcue_led.exe': 'new', 'WCUE LED/data/a.txt': 'a'});
   Map<String, Object> manifest({String version = '2.1.4', String product = kAppProduct, String channel = 'stable', Uint8List? zip}) => {
         'product': product,
         'channel': channel,
@@ -121,14 +124,14 @@ void main() {
 
     test('a newer release is unpacked and ready; it is fetched once', () async {
       expect(await run(make()), ['checking', 'loading 2.1.4', 'ready 2.1.4']);
-      expect(f('new/dled_app.exe').readAsStringSync(), 'new');
+      expect(f('new/wcue_led.exe').readAsStringSync(), 'new');
       expect(f('new/data/a.txt').readAsStringSync(), 'a');
       expect(f('ready').readAsStringSync(), '2.1.4');
       expect(f('download.part').existsSync(), isFalse);
       expect(await run(make()), ['checking', 'ready 2.1.4']);
       expect(zips, 1);
       await make().drop();
-      expect(f('ready').existsSync() || f('new/dled_app.exe').existsSync(), isFalse);
+      expect(f('ready').existsSync() || f('new/wcue_led.exe').existsSync(), isFalse);
     });
 
     test('nothing for the same version or one that was refused', () async {
@@ -158,7 +161,7 @@ void main() {
       release = sign(other, manifest());
       await bad(signed: false);
       for (final z in [
-        zipOf({'WCUE LED/../../x.exe': 'x', 'WCUE LED/dled_app.exe': 'x'}),
+        zipOf({'WCUE LED/../../x.exe': 'x', 'WCUE LED/wcue_led.exe': 'x'}),
         zipOf({'WCUE LED/readme.txt': 'x'}),
       ]) {
         zip = z;
@@ -169,15 +172,148 @@ void main() {
 
     test('turned off meanwhile: not ready', () async {
       expect(await run(make(), wanted: false), ['checking', 'loading 2.1.4']);
-      expect(f('ready').existsSync() || f('new/dled_app.exe').existsSync(), isFalse);
+      expect(f('ready').existsSync() || f('new/wcue_led.exe').existsSync(), isFalse);
     });
 
     test('a version that proved itself drops the way back', () async {
       f('trying').createSync(recursive: true);
-      f('old/dled_app.exe').createSync(recursive: true);
+      f('old/wcue_led.exe').createSync(recursive: true);
+      final left = File('${f('trying').parent.parent.path}/dled_local.dll')..createSync();
       await make().proved();
-      expect(f('trying').existsSync() || f('old/dled_app.exe').existsSync(), isFalse);
+      expect(f('trying').existsSync() || f('old/wcue_led.exe').existsSync() || left.existsSync(), isFalse);
     });
+  });
+
+  group('AndroidUpdater', () {
+    late HttpServer srv;
+    late Directory dir;
+    late Uint8List apk, release;
+    var apks = 0;
+    var answer = '';
+    final installed = <String>[], said = <String>[];
+    Map<String, Object> of(String v, {String product = kAndroidProduct}) => {
+          'product': product,
+          'channel': 'stable',
+          'version': v,
+          'apk': {'file': 'x.apk', 'size': 3000, 'sha256': '${sha256.convert(List.filled(3000, 7))}'},
+        };
+
+    setUp(() async {
+      HttpOverrides.global = null;
+      dir = await Directory.systemTemp.createTemp('apkupd');
+      apk = Uint8List.fromList(List.filled(3000, 7));
+      release = sign(key, of('2.1.7'));
+      apks = 0;
+      answer = '';
+      installed.clear();
+      srv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      srv.listen((q) async {
+        final rel = q.uri.path == '/wcue-android.release';
+        if (!rel) apks++;
+        q.response.add(rel ? release : apk);
+        await q.response.close();
+      });
+    });
+    tearDown(() async {
+      await srv.close(force: true);
+      await dir.delete(recursive: true);
+    });
+
+    void say(String s, String v, [int p = 0]) {
+      if (s != 'loading' || p == 0) said.add('$s $v'.trim());
+    }
+
+    AndroidUpdater make([String version = '2.1.6']) {
+      said.clear();
+      return AndroidUpdater(
+          folder: Directory('${dir.path}/update'),
+          version: version,
+          url: 'http://127.0.0.1:${srv.port}/',
+          key: pub,
+          install: (p) async {
+            installed.add(p);
+            return answer;
+          });
+    }
+
+    test('says there is one, gets it only when asked, once, and hands it on', () async {
+      final u = make();
+      expect(await u.fetch(say), isFalse); // not looked yet
+      await u.look(say);
+      expect(said, ['checking', 'new 2.1.7']);
+      expect(apks, 0);
+      expect(await u.fetch(say), isTrue);
+      expect(said.sublist(2), ['loading 2.1.7', 'install 2.1.7']);
+      await u.open(say); // the user said no: still there
+      expect(said.last, 'install 2.1.7');
+      expect(File(installed.single).readAsBytesSync(), apk);
+      answer = 'signatures do not match';
+      await u.open(say);
+      expect(said.last, 'denied 2.1.7');
+      final again = make(); // the next start
+      await again.look(say);
+      expect(said, ['checking', 'install 2.1.7']);
+      expect(await again.fetch(say), isTrue);
+      expect(apks, 1);
+      await make('2.1.7').look(say); // installed: the file goes
+      expect(said, ['checking', 'current 2.1.7']);
+      expect(Directory('${dir.path}/update').listSync(), isEmpty);
+    });
+
+    test('a changed, cut-off or unsigned one is never handed on', () async {
+      for (final bad in [Uint8List.fromList([...apk]..[9] = 1), apk.sublist(0, 99), Uint8List(4000)]) {
+        final u = make();
+        apk = bad;
+        await u.look(say);
+        expect(await u.fetch(say), isFalse);
+        expect(said.last, 'broken 2.1.7');
+        expect(Directory('${dir.path}/update').listSync(), isEmpty);
+        apk = Uint8List.fromList(List.filled(3000, 7));
+      }
+      for (final r in [sign(other, of('2.1.7')), sign(key, of('2.1.7', product: kAppProduct))]) {
+        release = r;
+        final u = make();
+        await u.look(say);
+        expect(said, ['checking', 'error']);
+        expect(await u.fetch(say), isFalse);
+      }
+      expect(installed, isEmpty);
+    });
+  });
+
+  testWidgets('PLAYBACK: a new version in the logo place, no button moves; END USER: not', (t) async {
+    t.view.physicalSize = const Size(768, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    addTearDown(() {
+      appUpdate.value = null;
+      endUserMode.value = false;
+    });
+    await t.pumpWidget(MaterialApp(home: PlaybackScreen(client: BoxClient())));
+    final edit = t.getRect(find.text('EDIT')), patch = t.getRect(find.text('PATCH'));
+    for (final (state, text) in [
+      ('new', 'NEW VERSION 2.1.7'),
+      ('loading', 'GETTING 2.1.7  40%'),
+      ('install', 'INSTALL 2.1.7'),
+      ('denied', 'NOT INSTALLED, TRY AGAIN'),
+    ]) {
+      appUpdate.value = AppUpdateState(true, state, '2.1.7', 40);
+      await t.pump();
+      expect(find.text(text), findsOneWidget);
+      expect(t.getRect(find.text('EDIT')), edit);
+      expect(t.getRect(find.text('PATCH')), patch);
+      expect(t.takeException(), isNull);
+    }
+    for (final s in ['checking', 'current', 'error', 'ready']) {
+      appUpdate.value = AppUpdateState(true, s, '2.1.7');
+      await t.pump();
+      expect(find.byType(DledLogo), findsOneWidget);
+    }
+    appUpdate.value = const AppUpdateState(true, 'new', '2.1.7');
+    endUserMode.value = true;
+    await t.pump();
+    expect(find.text('NEW VERSION 2.1.7'), findsNothing);
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('OPTIONS > INTERFACE shows it only in an app that updates itself', (t) async {

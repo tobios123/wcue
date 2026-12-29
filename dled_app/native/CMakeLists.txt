@@ -1,6 +1,6 @@
 # dled_local: the DLED Box inside the app ("THIS DEVICE",
 # firmware/dled_box/src/local/local_box.h), built from the box's own code.
-# Used by windows/CMakeLists.txt (dled_local.dll next to the exe) and
+# Used by windows/CMakeLists.txt (wcue_local.dll next to the exe) and
 # android/app/build.gradle.kts (libdled_local.so in the APK).
 cmake_minimum_required(VERSION 3.14)
 project(dled_local LANGUAGES C CXX)

@@ -393,6 +393,7 @@ void Engine::compilePb(int n) {
     p.repeat = j["repeat"] | "loop";
     p.background = j["background"] | false;
     p.exclusive = j["exclusive"] | false;
+    p.start = j["start"] | false;
     p.group = j["group"] | 0;
     p.intensity = (j["intensity"] | 65535) / 65535.f;
     p.speed = (j["speed"] | 0) / 32767.f;
@@ -460,6 +461,7 @@ void Engine::compile() {
 bool Engine::command(const std::string &t, JsonVariantConst c, uint32_t now, std::string &err) {
   compile();
   if (t == "pb" || t == "blackout") liveEdits_++, err = cmdPlayback(c, now);
+  else if (t == "master") err = cmdPlayback(c, now);  // not kept: a restart is back at full
   else if (t == "colour") err = cmdColour(c);
   else if (t == "palette") err = cmdPalette(c);
   else if (t == "effect") err = cmdEffect(c);
@@ -526,6 +528,19 @@ Engine::Resume Engine::resumeState() const {
   r.knobs = knobs_;
   r.blackout = st_.get("live/blackout") | false;
   return r;
+}
+
+Engine::Resume Engine::startLook(Resume last) {
+  compile();
+  std::vector<std::pair<int, int>> on;
+  for (auto &p : pbs_)
+    if (p.second.start && !p.second.cues.empty() && p.second.go != "flash" && p.second.go != "solo")
+      on.push_back({p.first, 1});
+  if (on.empty()) return last;
+  last.cues = on;
+  last.blackout = false;
+  for (auto &c : on) last.faders.erase(c.first), last.knobs.erase(c.first);
+  return last;
 }
 
 void Engine::resume(const Resume &r, uint32_t now) {
@@ -729,6 +744,13 @@ std::string Engine::cmdPlayback(JsonVariantConst c, uint32_t now) {
   if (t == "blackout") {
     JsonDocument d;
     d["blackout"] = c["on"] | false;
+    change_("live", d.as<JsonVariantConst>());
+    return "";
+  }
+  if (t == "master") {
+    if (!c["v"].is<int>()) return "value";
+    JsonDocument d;
+    d["master"] = std::min(65535, std::max(0, c["v"].as<int>()));
     change_("live", d.as<JsonVariantConst>());
     return "";
   }
@@ -1611,12 +1633,14 @@ void Engine::render(uint32_t now, uint8_t dmx[kUniverses][512]) {
     applyFx(prog_, outs, now, t);
   }
   bool blackout = st_.get("live/blackout") | false;
+  float grand = (st_.get("live/master") | 65535) / 65535.f;  // the master: every intensity, as BLACKOUT
   for (int u = 0; u < kUniverses; u++) std::memset(dmx[u], 0, 512);
   for (auto &f : fix_) {
     const Fix &x = f.second;
     Out &o = outs[f.first];
     float dim = blackout ? 0 : o.dim;
     if (dim > 65535) dim = 65535;
+    dim *= grand;
     o.dim = dim;
     if (x.matrix) {  // no DMX: what its node is to show
       MatrixLook &m = mlooks_[f.first];

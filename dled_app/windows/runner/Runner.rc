@@ -92,18 +92,30 @@ BEGIN
             VALUE "CompanyName", "io.github" "\0"
             VALUE "FileDescription", "WCUE LED" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "dled_app" "\0"
+            VALUE "InternalName", "wcue_led" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 io.github. All rights reserved." "\0"
-            VALUE "OriginalFilename", "dled_app.exe" "\0"
-            // stays DLED: it names the folder with the user's shows and settings
-            // (%APPDATA%\io.github\DLED); what Windows shows is FileDescription
+            VALUE "OriginalFilename", "wcue_led.exe" "\0"
+            // stays DLED here: path_provider reads this block, and it names the
+            // folder with the user's shows and settings (%APPDATA%\io.github\DLED).
+            // Windows shows the block below.
             VALUE "ProductName", "DLED" "\0"
+            VALUE "ProductVersion", VERSION_AS_STRING "\0"
+        END
+        BLOCK "000004b0"
+        BEGIN
+            VALUE "CompanyName", "io.github" "\0"
+            VALUE "FileDescription", "WCUE LED" "\0"
+            VALUE "FileVersion", VERSION_AS_STRING "\0"
+            VALUE "InternalName", "wcue_led" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 io.github. All rights reserved." "\0"
+            VALUE "OriginalFilename", "wcue_led.exe" "\0"
+            VALUE "ProductName", "WCUE LED" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
     BLOCK "VarFileInfo"
     BEGIN
-        VALUE "Translation", 0x409, 1252
+        VALUE "Translation", 0x0, 1200
     END
 END
 

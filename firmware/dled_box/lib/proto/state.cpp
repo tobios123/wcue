@@ -95,6 +95,7 @@ StateStore::StateStore() {
   doc_["programmer"]["fx"].to<JsonArray>();
   doc_["programmer"]["loaded"] = nullptr;
   doc_["live"]["blackout"] = false;
+  doc_["live"]["master"] = 65535;
   doc_["live"]["locked"] = false;
   doc_["live"]["clashes"].to<JsonArray>();
   doc_["live"]["playbacks"].to<JsonObject>();

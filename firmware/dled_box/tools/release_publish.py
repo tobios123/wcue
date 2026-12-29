@@ -51,6 +51,15 @@ def sign_windows(key, version, zip_path, out, test):
     }, out)
 
 
+def sign_android(key, version, apk, out, test):
+    """The Android app says with this that there is a new version, and gets it when asked."""
+    data = rs.read(apk)
+    rs.write_signed(key, {
+        "product": "wcue-android", "channel": "test" if test else "stable", "version": version,
+        "apk": {"file": os.path.basename(apk), "size": len(data), "sha256": rs.sha(data)},
+    }, out)
+
+
 def new_android_key(key, cert):
     if os.path.exists(key) or os.path.exists(cert):
         sys.exit("there is an Android key already: phones only take updates signed with it")
@@ -133,16 +142,18 @@ def main():
         sign_apk(os.path.join(t, "android", "app-release.apk"), apps[1], *android, t)
         signed = os.path.join(t, "wcue-windows.release")
         sign_windows(key, version, apps[0], signed, test)
+        signed_apk = os.path.join(t, "wcue-android.release")
+        sign_android(key, version, apps[1], signed_apk, test)
         tag = "test" if test else "v" + version
         sums = "\n".join(f"- `{os.path.basename(a)}` SHA-256 `{hashlib.sha256(rs.read(a)).hexdigest()}`" for a in apps)
         notes = (f"WCUE LED {version}, built from {commit}.\n\n"
-                 "- **Windows**: `wcue-led-windows.zip`. Unpack it and start `dled_app.exe` in the folder WCUE LED.\n"
+                 "- **Windows**: `wcue-led-windows.zip`. Unpack it and start `wcue_led.exe` in the folder WCUE LED.\n"
                  "- **Android**: `wcue-led-android.apk`. Open it on the phone or tablet.\n"
                  "- The other files are the signed firmware and web app; a box gets them by itself.\n\n" + sums)
         if test:
             gh("release", "delete", "test", "-R", o.repo, "--yes", "--cleanup-tag", ok=False)
         a = ["release", "create", tag, "-R", o.repo, "--draft", "--title", version, "--notes", notes]
-        gh(*a, *(["--prerelease", "--target", commit] if test else ["--verify-tag"]), *apps, *files, signed)
+        gh(*a, *(["--prerelease", "--target", commit] if test else ["--verify-tag"]), *apps, *files, signed, signed_apk)
         gh("release", "edit", tag, "-R", o.repo, "--draft=false", *([] if test else ["--latest"]))
         print(f"{version} is on GitHub ({'test' if test else 'stable'})")
 

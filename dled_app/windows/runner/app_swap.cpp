@@ -25,6 +25,7 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr int kTries = 2;  // starts that may fail
+constexpr wchar_t kOldName[] = L"dled_app.exe";  // the program until 2.1.6, now old_name.cpp
 
 std::string Read(const fs::path &p) {
   std::ifstream f(p);
@@ -90,6 +91,9 @@ bool SwapApp(const wchar_t *command_line) {
   const fs::path program(self), app = program.parent_path(), up = app / L"update";
   std::error_code e;
 
+  // for old shortcuts only: nobody needs to see it
+  ::SetFileAttributesW((app / kOldName).c_str(), FILE_ATTRIBUTE_HIDDEN);
+
   // Another window of this app is open: its files stay where they are. The
   // handle stays open, so the ones after this one see it.
   std::wstring name = L"Local\\wcue-app-";
@@ -99,6 +103,7 @@ bool SwapApp(const wchar_t *command_line) {
   if (!fs::exists(up, e)) return false;
 
   bool changed = false;
+  fs::path start = program;
   if (fs::exists(up / L"ready", e)) {
     const std::string version = Read(up / L"ready");
     // a swap that stopped halfway has its first files in "old" already
@@ -125,13 +130,22 @@ bool SwapApp(const wchar_t *command_line) {
     const std::string version = space == std::string::npos ? "" : s.substr(space + 1);
     if (tries < kTries) {
       Write(up / L"trying", std::to_string(tries + 1) + " " + version);
-    } else if (fs::exists(up / L"old" / program.filename(), e)) {
-      Write(up / L"refused", version);
-      changed = Exchange(app, up / L"old", up / L"bad", program.filename());
-      if (changed) fs::remove(up / L"trying", e);
+    } else {
+      // the version before may be one that was called dled_app.exe
+      fs::path before = program.filename();
+      if (!fs::exists(up / L"old" / before, e)) before = kOldName;
+      if (fs::exists(up / L"old" / before, e)) {
+        Write(up / L"refused", version);
+        changed = Exchange(app, up / L"old", up / L"bad", before);
+        if (changed) {
+          fs::remove(up / L"trying", e);
+          if (before != program.filename()) fs::rename(program, up / L"bad" / program.filename(), e);
+          start = app / before;
+        }
+      }
     }
   }
   if (!changed) return false;
   ::CloseHandle(one);  // for the process that starts now
-  return Start(program, command_line);
+  return Start(start, command_line);
 }

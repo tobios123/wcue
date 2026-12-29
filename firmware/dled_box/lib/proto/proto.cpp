@@ -345,7 +345,7 @@ void Protocol::onText(int client, const char *data, size_t n, uint32_t now) {
     reply(client, id, err, err == "value" ? state_.errorField() : "");
     return;
   }
-  if (t == "pb" || t == "blackout") err = cmdPlayback(c);
+  if (t == "pb" || t == "blackout" || t == "master") err = cmdPlayback(c);
   else if (t == "sel") err = cmdSel(c);
   else if (t == "prog") err = cmdProg(c);
   else if (t == "colour") err = cmdProgrammer("colour", c);
@@ -542,6 +542,18 @@ std::string Protocol::libAllowed(int client, JsonVariantConst c, uint32_t now) {
   it->second.lastSeen = now;
   if (!pin_.empty() && !it->second.unlocked && guarded("lib", c)) return "pin";
   return onLib ? "" : "busy";
+}
+
+std::string Protocol::showAllowed(int client, JsonVariantConst c, uint32_t now) {
+  auto it = sessions_.find(client);
+  if (it == sessions_.end() || !it->second.welcomed) return "hello";
+  it->second.lastSeen = now;
+  if (!pin_.empty() && !it->second.unlocked && guarded("show", c)) return "pin";
+  return "";
+}
+
+void Protocol::showReply(int client, JsonVariantConst id, const std::string &err) {
+  reply(client, id, err, err == "value" ? state_.errorField() : "");
 }
 
 void Protocol::libReply(int client, JsonVariantConst id, const std::string &err, const LibReply &r) {
@@ -933,6 +945,13 @@ std::string Protocol::cmdPlayback(JsonVariantConst c) {
   if (t == "blackout") {
     JsonDocument d;
     d["blackout"] = c["on"] | false;
+    change("live", d.as<JsonVariantConst>());
+    return "";
+  }
+  if (t == "master") {
+    if (!c["v"].is<int>()) return "value";
+    JsonDocument d;
+    d["master"] = std::min(65535, std::max(0, c["v"].as<int>()));
     change("live", d.as<JsonVariantConst>());
     return "";
   }

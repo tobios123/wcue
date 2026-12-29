@@ -176,6 +176,68 @@ static void test_show_keep() {
   TEST_ASSERT_EQUAL_STRING(before.c_str(), after.c_str());
 }
 
+// The box runs show commands without its lock: the files (seconds on the
+// flash) are only touched while it is free, the state only while it is held,
+// and it is never taken twice. What changes during a save stays "changed".
+static void test_show_files_without_lock() {
+  static bool held;
+  held = false;
+  struct Files : MemShows {
+    std::function<void()> onWrite;
+    static void free() { TEST_ASSERT_FALSE_MESSAGE(held, "a file used with the lock held"); }
+    std::vector<std::string> list() override { return free(), MemShows::list(); }
+    bool read(const std::string &n, std::string &o) override { return free(), MemShows::read(n, o); }
+    bool write(const std::string &n, const std::string &d) override {
+      free();
+      if (onWrite) onWrite();
+      return MemShows::write(n, d);
+    }
+    bool remove(const std::string &n) override { return free(), MemShows::remove(n); }
+    bool rename(const std::string &a, const std::string &b) override { return free(), MemShows::rename(a, b); }
+    size_t size(const std::string &n) override { return free(), MemShows::size(n); }
+    uint32_t saved(const std::string &) override { return free(), 0; }
+  } files;
+  int pushes = 0;
+  auto cmd = [&](const char *json) {
+    JsonDocument c;
+    deserializeJson(c, json);
+    return showCommand(*proto, files, c.as<JsonVariantConst>(), [&](const std::function<void()> &f) {
+      TEST_ASSERT_FALSE_MESSAGE(held, "the lock taken twice");
+      held = true;
+      size_t before = sink->texts.size();
+      f();
+      pushes += (int)(sink->texts.size() - before);
+      held = false;
+    });
+  };
+  size_t all = sink->texts.size();
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"new\",\"name\":\"Gig\"}").c_str());
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"save\"}").c_str());
+  TEST_ASSERT_FALSE(proto->state().get("show/dirty") | true);
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"save_as\",\"name\":\"Gig 2\",\"free\":true}").c_str());
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"keep\"}").c_str());
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"rename\",\"name\":\"Gig 2\",\"to\":\"Gig 3\"}").c_str());
+  TEST_ASSERT_EQUAL_STRING("Gig 3", proto->state().get("show/name").as<const char *>());
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"open\",\"name\":\"Gig\"}").c_str());
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"remove\",\"name\":\"Gig 3\"}").c_str());
+  TEST_ASSERT_EQUAL((int)(sink->texts.size() - all), pushes);  // the apps hear only with the lock held
+  files.onWrite = [] { send(1, "{\"t\":\"set\",\"path\":\"groups/1\",\"v\":{\"name\":\"late\"}}"); };
+  TEST_ASSERT_EQUAL_STRING("", cmd("{\"do\":\"save\"}").c_str());
+  TEST_ASSERT_TRUE(proto->state().get("show/dirty") | false);
+  TEST_ASSERT_TRUE(files.f["Gig"].find("late") == std::string::npos);
+}
+
+// the box asks this before it runs a show command itself
+static void test_show_allowed() {
+  JsonDocument c;
+  deserializeJson(c, "{\"t\":\"show\",\"do\":\"save\"}");
+  TEST_ASSERT_EQUAL_STRING("", proto->showAllowed(1, c.as<JsonVariantConst>(), 0).c_str());
+  TEST_ASSERT_EQUAL_STRING("hello", proto->showAllowed(77, c.as<JsonVariantConst>(), 0).c_str());
+  proto->setPin("1234");
+  TEST_ASSERT_EQUAL_STRING("pin", proto->showAllowed(1, c.as<JsonVariantConst>(), 0).c_str());
+  proto->setPin("");
+}
+
 // a client that connects while loop() holds an older clock reading is not
 // dropped (the time difference went "negative": a huge unsigned number)
 static void test_new_client_not_dropped() {
@@ -261,6 +323,8 @@ int main(int, char **) {
   RUN_TEST(test_rdm_links_kept);
   RUN_TEST(test_show_name_kept);
   RUN_TEST(test_show_keep);
+  RUN_TEST(test_show_files_without_lock);
+  RUN_TEST(test_show_allowed);
   RUN_TEST(test_new_client_not_dropped);
   RUN_TEST(test_no_room_then_snapshot);
   RUN_TEST(test_show_sizes);

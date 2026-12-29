@@ -350,7 +350,12 @@ struct FsShows : dled::ShowFiles {
     LittleFS.mkdir(dir);
     String tmp = String(dir) + "/save.tmp";
     File f = LittleFS.open(tmp, "w");
-    bool ok = f && f.write((const uint8_t *)data.data(), data.size()) == data.size();
+    bool ok = f;
+    for (size_t at = 0; ok && at < data.size(); at += 4096) {
+      size_t n = std::min<size_t>(4096, data.size() - at);
+      feedWdt();
+      ok = f.write((const uint8_t *)data.data() + at, n) == n;
+    }
     if (f) f.close();
     ok = ok && LittleFS.rename(tmp, file(n));
     if (!ok) LittleFS.remove(tmp);
@@ -367,6 +372,7 @@ struct FsShows : dled::ShowFiles {
     if (!ok) LittleFS.remove(tmp);
     return ok;
   }
+  bool roomFor(size_t bytes) override { return memBlock() > 2 * bytes + 64000; }
   uint32_t saved(const std::string &n) override {
     File f = LittleFS.open(file(n), "r");
     time_t t = f ? f.getLastWrite() : 0;
@@ -479,10 +485,10 @@ static void onNodeWs(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventTyp
 // when it goes.
 static std::map<int, std::string> wsParts, libParts;
 
-// {"t":"lib" at the start, spaces allowed (the apps send "t" first)
-static bool isLibCommand(const uint8_t *data, size_t len) {
+// {"t":"lib" (or another [type]) at the start, spaces allowed (the apps send "t" first)
+static bool isCommand(const uint8_t *data, size_t len, const char *type) {
   size_t at = 0;
-  for (const char *want : {"{", "\"t\"", ":", "\"lib\""}) {
+  for (const char *want : {"{", "\"t\"", ":", type}) {
     while (at < len && std::isspace(data[at])) at++;
     size_t n = std::strlen(want);
     if (len - at < n || std::memcmp(data + at, want, n) != 0) return false;
@@ -490,6 +496,7 @@ static bool isLibCommand(const uint8_t *data, size_t len) {
   }
   return true;
 }
+static bool isLibCommand(const uint8_t *data, size_t len) { return isCommand(data, len, "\"lib\""); }
 
 static bool libRequest(AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
   if (!fixLib) return false;
@@ -546,6 +553,41 @@ static bool libRequest(AsyncWebSocketClient *client, AwsEventType type, void *ar
   return true;
 }
 
+// A `show` command (the show files): run here without the lock, taken only
+// for each look at the state. Saving a show of 115 kB under it held every
+// frame for more than 5 s: flash_pace's pauses are for the frame, which waited
+// for this lock, so they only made it longer (2026-12-28). Only this
+// task (async_tcp: here and the /api handlers) uses /shows. True when it was one.
+static bool showRequest(AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
+  if (type != WS_EVT_DATA) return false;
+  AwsFrameInfo *info = (AwsFrameInfo *)arg;
+  if (!info->final || info->num != 0 || info->index != 0 || info->len != len || info->opcode != WS_TEXT ||
+      !isCommand(data, len, "\"show\""))
+    return false;
+  JsonDocument c;
+  if (deserializeJson(c, (const char *)data, len)) return false;  // the protocol answers it
+  int id = (int)client->id();
+  std::string err;
+  {
+    Lock lock;
+    err = proto->showAllowed(id, c.as<JsonVariantConst>(), millis());
+  }
+  if (err.empty()) {
+    try {
+      err = dled::showCommand(*proto, shows, c.as<JsonVariantConst>(), [](const std::function<void()> &f) {
+        Lock lock;
+        f();
+      });
+    } catch (const std::bad_alloc &) {
+      noteOom();
+      err = "full";
+    }
+  }
+  Lock lock;
+  proto->showReply(id, c["id"], err);
+  return true;
+}
+
 // The fixture types the show got since the last time (an app's IMPORT GDTF
 // or PERSONALITY, a Classic import, a show opened or restored) go into the
 // library, here without the lock like libRequest (async_tcp, after an
@@ -593,7 +635,7 @@ static void rdmTell() {
 
 static void onWs(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data,
                  size_t len) {
-  if (libRequest(client, type, arg, data, len)) return;
+  if (libRequest(client, type, arg, data, len) || showRequest(client, type, arg, data, len)) return;
   Lock lock;
   uint32_t now = millis();
   int id = (int)client->id();
@@ -817,21 +859,26 @@ static void saveWhenQuiet(uint32_t now) {
 // follow by themselves (a chase would write the flash every step).
 static uint32_t liveSaved = 0;
 
+// After a power-on the playbacks that are "On at start" play instead, when the
+// show has them. Not after any other restart (an update, a crash, the restart
+// command): those may come during a show, which goes on as it was.
 static void loadLive() {
-  File f = LittleFS.open("/live.json", "r");
-  if (!f) return;
   JsonDocument d;
-  bool bad = (bool)deserializeJson(d, f);
-  f.close();
-  if (bad) return;
+  File f = LittleFS.open("/live.json", "r");
+  if (f && deserializeJson(d, f)) d.clear();  // not readable: as none
+  if (f) f.close();
   dled::Engine::Resume r;
   for (JsonArrayConst c : d["cues"].as<JsonArrayConst>()) r.cues.push_back({c[0] | 0, c[1] | 0});
   for (JsonPairConst kv : d["faders"].as<JsonObjectConst>()) r.faders[std::atoi(kv.key().c_str())] = kv.value() | 0;
   for (JsonPairConst kv : d["knobs"].as<JsonObjectConst>()) r.knobs[std::atoi(kv.key().c_str())] = kv.value() | 32768;
   r.blackout = d["blackout"] | false;
+  const esp_reset_reason_t why = esp_reset_reason();
   Lock lock;
+  if (why == ESP_RST_POWERON || why == ESP_RST_BROWNOUT) r = engine->startLook(r);
   engine->resume(r, millis());
-  liveSaved = engine->liveEdits();
+  // one less: written soon, so that a restart after an update a minute later
+  // finds what plays now, not what played before the power went off
+  liveSaved = engine->liveEdits() - 1;
   Serial.printf("live resumed: %u playbacks\n", (unsigned)r.cues.size());
 }
 

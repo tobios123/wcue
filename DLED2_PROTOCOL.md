@@ -124,12 +124,12 @@ that part of the state; `"v":null` means it was removed.
 | `groups/<n>` | name, fixture slots (in order) |
 | `layout/<slot>` | x, y, rot, flip; a screen also w, h (layout cells it covers, R110: a 2D effect over screens and fixtures is drawn on one canvas, each node shows its part: `canvas` [cw, ch, ox, oy, ow, oh] in its look) |
 | `matrices/<n>` | node, outputs, panels, ledmap (WLED ledmap.json, place -> LED), gaps (WLED 2d-gaps.json: per place in wiring order -1 no LED, 0 dark, 1 normal; R104), segments, patch-as, streamIn |
-| `playbacks/<n>` | label, go mode, repeat, background, exclusive, `group` (1-10: a colour group, higher numbers work the same without a colour in the app; a GO releases the others of its group, on any row and page, instead of `exclusive`'s row of 8; 0 / absent: none), intensity, speed, sound trigger, cue list; `merge`: `htp` for a playback imported from Classic / an LPU (every attribute HTP against the other playbacks, as the LPU; else LTP) |
+| `playbacks/<n>` | label, go mode, repeat, background, exclusive, `group` (1-10: a colour group, higher numbers work the same without a colour in the app; a GO releases the others of its group, on any row and page, instead of `exclusive`'s row of 8; 0 / absent: none), intensity, speed, sound trigger, cue list; `merge`: `htp` for a playback imported from Classic / an LPU (every attribute HTP against the other playbacks, as the LPU; else LTP); `start`: true: on by itself after a power-on (then only these play, from their first cue, instead of what played before; not for go mode Flash / Solo; other restarts go on as it was) |
 | `playbacks/<n>/cues/<i>` | number, label, fade, delay, condition, the recorded values and FX; an imported FX also has `lpu` (`wave`, `size`, `speed`: the LPU's bytes, run with the LPU's maths) and `offsets` (each fixture's phase) |
 | `positions/<n>` | stored positions |
 | `palettes/<n>` | own palettes (the 73 WLED ones are built in, by id) |
 | `programmer` | selection, values, FX, loaded cue |
-| `live` | the slow part of the live state: active cue per playback, flash, release, `blackout`, `locked` and `clashes` (the slots whose addresses overlap, shown red in PATCH) (the fast part is binary, 8) |
+| `live` | the slow part of the live state: active cue per playback, flash, release, `blackout`, `master` (0-65535, the level of all output; absent on a box from before it: the app hides its master), `locked` and `clashes` (the slots whose addresses overlap, shown red in PATCH) (the fast part is binary, 8) |
 | `nodes/<id>` | node status: online, link, fps, clock offset, firmware |
 | `box/shows` | the show files kept on the box (OPTIONS > SHOW FILES); `box/randomSecs`: the random palette's timer (1-255 s); `box/pinSet` |
 | `input` | the DMX input map (R114): `source` (off / artnet / sacn), `universe`, `map` [{`ch`, `do`: fader / speed / go / back / flash / release / blackout, `pb`}] |
@@ -169,7 +169,7 @@ above. Rules for the values:
  "positions": {"1": {"name":"Drums","pan":{"8":40000},"tilt":{"8":22000}}},
  "palettes": {"201": {"name":"Club","stops":[[0,"1e88e5"],[128,"7c4dff",{"UV":40000}],[255,"000000"]]}},
  "programmer": {"selection":{"fixtures":[1,2,3,4],"groups":[]},"values":{"1":{"Dimmer":65535}},"fx":[],"loaded":null},
- "live": {"blackout":false,"locked":false,"playbacks":{"1":{"cue":1,"running":true}}},
+ "live": {"blackout":false,"master":65535,"locked":false,"playbacks":{"1":{"cue":1,"running":true}}},
  "show": {"name":"Main stage 2026","dirty":false,"savedAt":"2026-11-10T12:04:00"}
 }
 ```
@@ -207,7 +207,13 @@ PLAYBACK / EDIT are locked while it lasts: R35).
 {"t":"pb","do":"release_all"}
 {"t":"pb","pb":12,"do":"swap","with":13}
 {"t":"blackout","on":true}
+{"t":"master","v":32768}
 ```
+
+The master dims the intensity of everything, where BLACKOUT works: the dimmer
+channels, the colours of a fixture without one, and the matrices; not colour,
+position, gobo or shutter. Not kept: after a restart
+of the box it is full again.
 
 Faders and speed knobs move often: they go as **binary** (8.1), not JSON.
 
@@ -277,14 +283,20 @@ Show files on the box (OPTIONS > SHOW FILES) are commands:
 `{"t":"show","do":"save_as","name":"Bar night"}`, `"open"`, `"rename"`,
 `"remove"`, `"new"`. `{"t":"show","do":"keep"}` saves the current show under a
 free name ("Bar night kept") when its show file isn't the same, and does
-nothing when it is: sent before another show takes its place. `save_as` with
+nothing when it is (the apps 2.1.5 and 2.1.6 send it before a synced show;
+later ones don't). `save_as` with
 `"free":true` takes a free name ("Bar night (2)") when that file is another
 show, instead of writing over it.
 
 SYNCED SHOWS (below the show files) come from GitHub: the public repository
 `wcue-shows` has only `index.json` and the shows, put there with
 `show_publish.py`. The **app** fetches them (`dled_app/lib/proto/synced_shows.dart`),
-the box needs no internet. OPEN there is `keep`, `PUT /api/show`, `save_as` with `free`.
+the box needs no internet. OPEN there is `PUT /api/show`, then `save_as` with `free`:
+as OPEN of a show file, it replaces the current show, changes not saved are gone.
+
+A big show takes the box's flash seconds to write: the reply to a `show` command
+comes when it is done, so an app waits a minute for it (5 s for the others). The box
+writes from a copy, without the lock its frames need: the lights go on meanwhile.
 
 ### The fixture library (`lib`)
 
@@ -538,6 +550,7 @@ Client to box (JSON, `t` = type; `id` optional on all):
 | `sub` | `live`, `dmx` (list), `view`, `audio` | which binary data this client wants |
 | `pb` | `pb`, `do`: `go` / `back` / `flash` (+ `on`) / `release` / `release_all` / `swap` (+ `with`) / `memory` (+ `levels` {slot: level}, an LPU show's intensity memory; for the replay tests) | playback actions (faders: binary `0x01`) |
 | `blackout` | `on` | blackout |
+| `master` | `v` (0-65535) | the level of all output |
 | `sel` | `fixtures`, `groups`, or `do`: `all` / `odd` / `even` / `invert` / `next` / `prev` / `none` | the programmer's selection |
 | `prog` | `set` (slot to attribute to level), or `do`: `clear` / `clear_all` / `home` | programmer values |
 | `colour` | `rgb` (3 x 0-65535), `extra` (W / A / UV ...), `slot` (`C1`-`C3`); or `empty`: true (the slot holds no colour: black, colour FX from C1 C2 C3 skip it) | one colour for the selection (R22g) |

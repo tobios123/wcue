@@ -58,7 +58,7 @@ class _Lib {
     try {
       final path = Platform.environment['DLED_LOCAL_LIB']; // the tests: the library just built
       if (path != null) _it = _Lib(DynamicLibrary.open(path));
-      if (_it == null && Platform.isWindows) _it = _Lib(DynamicLibrary.open('dled_local.dll'));
+      if (_it == null && Platform.isWindows) _it = _Lib(DynamicLibrary.open('wcue_local.dll'));
       if (_it == null && Platform.isAndroid) _it = _Lib(DynamicLibrary.open('libdled_local.so'));
     } catch (_) {}
     return _it;

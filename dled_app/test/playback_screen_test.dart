@@ -5,15 +5,18 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dled_app/proto/box_client.dart';
+import 'package:dled_app/proto/end_user_mode.dart';
 import 'package:dled_app/proto/knob_curve.dart';
 import 'package:dled_app/screens/page_buttons.dart';
 import 'package:dled_app/screens/playback_screen.dart';
 import 'package:dled_ui/app_button.dart';
 import 'package:dled_ui/playback_widgets.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 int activeRow(WidgetTester t) =>
@@ -135,6 +138,273 @@ void main() {
       final back = ((sendFromKnob(knobFromLive(s)) * 65535).round() - 32768);
       expect((back - s).abs(), lessThanOrEqualTo(2), reason: 'live $s');
     }
+  });
+
+  group('the mouse wheel', () {
+    late FakeLink link;
+    late BoxClient client;
+
+    Future<void> start(WidgetTester t, {bool locked = false, int? master, Size size = const Size(1200, 1600)}) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      link = FakeLink();
+      client = BoxClient(opener: (_) async => link, clientName: 'test');
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await client.connect('box');
+      link.box({'t': 'welcome', 'proto': 1, 'rev': 1, 'box': {'name': 'B'}, 'caps': ['dmx']});
+      link.box({'t': 'snapshot', 'rev': 1, 'state': {'playbacks': {'1': {'label': 'A'}}, 'live': {'locked': locked, 'master': ?master}}});
+      await t.pumpWidget(MaterialApp(home: PlaybackScreen(client: client)));
+      link.live(1, 32768, 0); // fader half way, knob at normal speed
+      await t.pump();
+      await t.pump();
+    }
+
+    Future<void> stop(WidgetTester t) async {
+      await t.pumpWidget(const SizedBox());
+      client.dispose();
+      await t.pump(const Duration(seconds: 2));
+      debugDefaultTargetPlatformOverride = null;
+    }
+
+    Future<void> wheel(WidgetTester t, Finder on, Offset delta, {PointerDeviceKind kind = PointerDeviceKind.mouse}) =>
+        t.sendEventToBinding(PointerScrollEvent(position: t.getCenter(on), scrollDelta: delta, kind: kind));
+
+    FaderStrip strip(WidgetTester t) => t.widget<FaderStrip>(find.byType(FaderStrip).first);
+    final fader = find.byType(PlaybackFader).first, knob = find.byType(RotaryKnob).first;
+    const up = Offset(0, -100), down = Offset(0, 100);
+
+    testWidgets('on a fader: 5 % a click, sent as a drag is, the row stays', (t) async {
+      await start(t);
+      await wheel(t, fader, up);
+      await wheel(t, fader, up); // before the next frame: both count
+      await t.pump(const Duration(milliseconds: 50));
+      expect(strip(t).faderValue, closeTo(0.6, 1e-3));
+      expect(strip(t).knobValue, 0.5);
+      final sent = link.sent.whereType<List<int>>().last;
+      expect(sent.sublist(0, 6), [1, 1, 0, 1, 0, 0]); // playback 1's fader
+      await wheel(t, fader, down);
+      await t.pump();
+      expect(strip(t).faderValue, closeTo(0.55, 1e-3));
+      for (var i = 0; i < 25; i++) {
+        await wheel(t, fader, down);
+        await t.pump();
+      }
+      expect(strip(t).faderValue, 0); // and not past the end
+      expect(activeRow(t), 0);
+      await stop(t);
+    });
+
+    testWidgets('on a knob: it turns, and stops at normal speed on its way past', (t) async {
+      await start(t);
+      await wheel(t, knob, up);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(strip(t).knobValue, closeTo(0.55, 1e-6));
+      expect(strip(t).faderValue, closeTo(0.5, 1e-3));
+      expect(link.sent.whereType<List<int>>().last.sublist(0, 6), [1, 1, 0, 1, 0, 1]); // playback 1's knob
+      strip(t).onKnobChanged(0.52);
+      await t.pump();
+      await wheel(t, knob, down);
+      await t.pump();
+      expect(strip(t).knobValue, 0.5);
+      await wheel(t, knob, down);
+      await t.pump();
+      expect(strip(t).knobValue, closeTo(0.45, 1e-6));
+      expect(activeRow(t), 0);
+      await stop(t);
+    });
+
+    testWidgets('Shift: 1 % a click, also when it comes sideways', (t) async {
+      await start(t);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await wheel(t, fader, up);
+      await t.pump();
+      expect(strip(t).faderValue, closeTo(0.51, 1e-3));
+      await wheel(t, fader, const Offset(-100, 0));
+      await t.pump();
+      expect(strip(t).faderValue, closeTo(0.52, 1e-3));
+      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await stop(t);
+    });
+
+    testWidgets('a scaled screen makes the same step; a touchpad goes smoothly', (t) async {
+      await start(t);
+      t.view.physicalSize = const Size(1800, 2400);
+      t.view.devicePixelRatio = 1.5;
+      await t.pump();
+      await wheel(t, fader, const Offset(0, -100 / 1.5));
+      await t.pump();
+      expect(strip(t).faderValue, closeTo(0.55, 1e-3));
+      await wheel(t, fader, const Offset(0, -4 / 1.5), kind: PointerDeviceKind.trackpad);
+      await t.pump();
+      expect(strip(t).faderValue, closeTo(0.552, 1e-3));
+      await stop(t);
+    });
+
+    testWidgets('a two-finger slide in the Windows app moves the fader and knob, not the row', (t) async {
+      await start(t);
+      for (final on in [fader, knob]) {
+        final g = await t.createGesture(kind: PointerDeviceKind.trackpad);
+        await g.panZoomStart(t.getCenter(on));
+        for (var i = 1; i <= 6; i++) {
+          await g.panZoomUpdate(t.getCenter(on), pan: Offset(0, -10.0 * i));
+          await t.pump();
+        }
+        await g.panZoomEnd();
+      }
+      expect(strip(t).faderValue, greaterThan(0.52));
+      expect(strip(t).knobValue, greaterThan(0.6));
+      expect(activeRow(t), 0);
+      await stop(t);
+    });
+
+    testWidgets('locked: nothing moves', (t) async {
+      await start(t, locked: true);
+      link.sent.clear();
+      await wheel(t, fader, down);
+      await wheel(t, knob, down);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(strip(t).faderValue, closeTo(0.5, 1e-3));
+      expect(strip(t).knobValue, 0.5);
+      expect(link.sent.whereType<List<int>>(), isEmpty);
+      await stop(t);
+    });
+
+    final icon = find.byType(MasterIcon);
+    List<int> masters() => [
+          for (final s in link.sent)
+            if (s is String && (jsonDecode(s) as Map)['t'] == 'master') (jsonDecode(s) as Map)['v'] as int
+        ];
+
+    testWidgets('on the master: the steps of a fader, sent to the box, then the box\'s again', (t) async {
+      await start(t, master: 65535);
+      expect(find.descendant(of: icon, matching: find.text('100')), findsOneWidget);
+      expect(t.getTopLeft(icon).dx, greaterThan(t.getTopRight(find.text('BLACKOUT')).dx)); // right of it
+      await wheel(t, icon, up); // full already
+      await wheel(t, icon, down);
+      await wheel(t, icon, down);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.descendant(of: icon, matching: find.text('90')), findsOneWidget);
+      expect(masters(), [closeTo(0.9 * 65535, 1)]); // one message for both
+      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await wheel(t, icon, down);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.descendant(of: icon, matching: find.text('89')), findsOneWidget);
+      expect(strip(t).faderValue, closeTo(0.5, 1e-3)); // no fader moves
+      expect(activeRow(t), 0);
+      link.box({'t': 'changed', 'rev': 2, 'path': 'live', 'v': {'master': 13107}}); // another app
+      await t.pump(const Duration(seconds: 2));
+      await t.pump();
+      expect(find.descendant(of: icon, matching: find.text('20')), findsOneWidget);
+      await stop(t);
+    });
+
+    testWidgets('the master by finger: drag down and up, a double tap is 100', (t) async {
+      await start(t, master: 65535);
+      final g = await t.startGesture(t.getCenter(icon));
+      for (var i = 0; i < 8; i++) {
+        await g.moveBy(const Offset(0, 10));
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      final low = masters().last / 65535;
+      expect(low, inInclusiveRange(0.4, 0.55));
+      expect(find.descendant(of: icon, matching: find.text('${(low * 100).round()}')), findsOneWidget);
+      await g.moveBy(const Offset(0, 300));
+      await t.pump(const Duration(milliseconds: 50));
+      expect(masters().last, 0);
+      await g.moveBy(const Offset(0, -30));
+      await t.pump(const Duration(milliseconds: 50));
+      expect(masters().last / 65535, closeTo(0.2, 0.01));
+      await g.up();
+      await t.tap(icon);
+      await t.pump(const Duration(milliseconds: 400));
+      expect(masters().last / 65535, closeTo(0.2, 0.01)); // one tap does nothing
+      await t.tap(icon);
+      await t.pump(const Duration(milliseconds: 60));
+      await t.tap(icon);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(masters().last, 65535);
+      expect(activeRow(t), 0);
+      await stop(t);
+    });
+
+    testWidgets('a box from before the master: no icon', (t) async {
+      await start(t);
+      expect(icon, findsNothing);
+      expect(find.text('BLACKOUT'), findsOneWidget);
+      await stop(t);
+    });
+
+    testWidgets('END USER: the master works, as BLACKOUT', (t) async {
+      await start(t, master: 65535);
+      endUserMode.value = true;
+      addTearDown(() => endUserMode.value = false);
+      await t.pump();
+      await wheel(t, icon, down);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(masters(), hasLength(1));
+      await stop(t);
+    });
+
+    for (final width in [320.0, 360.0]) {
+      testWidgets('the strip fits a phone of $width, with ten pages too', (t) async {
+        await start(t, master: 32768, size: Size(width, 740));
+        expect(t.takeException(), isNull);
+        for (var i = 0; i < 9; i++) {
+          await t.tap(find.widgetWithText(AppButton, '+'));
+          await t.pump();
+        }
+        expect(pageButtons(t), hasLength(11));
+        expect(t.takeException(), isNull);
+        expect(t.getRect(icon).right, lessThanOrEqualTo(width));
+        expect(t.getSize(icon).width, 44); // not shrunk
+        await stop(t);
+      });
+    }
+
+    testWidgets('over the tiles it still moves the row, not a fader', (t) async {
+      await start(t);
+      await wheel(t, find.byType(PlaybackTile).first, down);
+      await t.pump();
+      expect(activeRow(t), 1);
+      await wheel(t, find.byType(PlaybackTile).first, up);
+      await t.pump();
+      expect(activeRow(t), 0);
+      expect(strip(t).faderValue, closeTo(0.5, 1e-3));
+      await stop(t);
+    });
+
+    testWidgets('a page that scrolls stays put over a fader, also at its end; with the wheel off it scrolls', (t) async {
+      final page = ScrollController();
+      addTearDown(page.dispose);
+      var v = 0.95;
+      Widget build(bool on) => MaterialApp(
+          home: ListView(controller: page, children: [
+            StatefulBuilder(
+                builder: (_, set) => WheelValue(
+                    value: v,
+                    onChanged: on ? (x) => set(() => v = x) : null,
+                    child: SizedBox(height: 200, child: PlaybackFader(value: v, onChanged: (_) {})))),
+            const SizedBox(height: 3000, child: Text('below', textDirection: TextDirection.ltr)),
+          ]));
+      await t.pumpWidget(build(true));
+      page.jumpTo(50);
+      await t.pump();
+      for (var i = 0; i < 3; i++) {
+        await wheel(t, find.byType(PlaybackFader), up);
+        await t.pump();
+      }
+      expect((v, page.offset), (1.0, 50.0));
+      await t.sendEventToBinding(const PointerScrollEvent(position: Offset(400, 500), scrollDelta: Offset(0, 40)));
+      await t.pump();
+      expect((v, page.offset), (1.0, 90.0));
+      await t.pumpWidget(build(false));
+      await wheel(t, find.byType(PlaybackFader), up);
+      await t.pump();
+      expect(v, 1.0);
+      expect(page.offset, 0);
+    });
   });
 
   testWidgets('a fader or knob shows this app\'s move, then follows the box again', (t) async {
@@ -339,5 +609,52 @@ void main() {
     expect(playbackGroupColours.toSet().length, 10);
     expect((playbackGroupColour(0), playbackGroupColour(11)), (null, null));
     expect(playbackGroupColour(1), playbackGroupColours.first);
+  });
+
+  testWidgets('PROPS > On at start is sent; a playback that is only on while held has none', (t) async {
+    final link = FakeLink();
+    final client = BoxClient(opener: (_) async => link);
+    t.view.physicalSize = const Size(800, 600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await client.connect('box');
+    link.box({'t': 'welcome', 'proto': 1, 'rev': 1, 'box': {'name': 'B'}, 'caps': ['dmx']});
+    link.box({
+      't': 'snapshot',
+      'rev': 1,
+      'state': {
+        'playbacks': {
+          '1': {'label': 'A'},
+          '2': {'label': 'B', 'go': 'flash', 'start': true},
+        },
+        'live': {},
+      }
+    });
+    await t.pumpWidget(MaterialApp(home: PlaybackScreen(client: client)));
+    await t.pump();
+    Object? sent(String path) => [for (final m in link.sent) if (m is String) jsonDecode(m) as Map]
+        .lastWhere((m) => m['t'] == 'set' && m['path'] == path)['v']['start'];
+    Future<void> props(String label) async {
+      await t.tap(find.text('PROPS'));
+      await t.pump();
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+
+    await props('A');
+    await t.tap(find.byKey(const ValueKey('onAtStart')));
+    await t.pump();
+    await t.tap(find.text('Ok'));
+    await t.pumpAndSettle();
+    expect(sent('playbacks/1'), true);
+
+    await props('B');
+    expect(find.byKey(const ValueKey('onAtStart')), findsNothing);
+    await t.tap(find.text('Ok'));
+    await t.pumpAndSettle();
+    expect(sent('playbacks/2'), false);
+    await t.pump(const Duration(seconds: 6)); // the box never answers here
+    await t.pumpWidget(const SizedBox());
+    client.dispose();
   });
 }

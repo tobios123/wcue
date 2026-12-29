@@ -85,5 +85,11 @@ class BoxState {
   bool get locked => get('live/locked') == true;
   bool get blackout => get('live/blackout') == true;
 
+  /// The master, the level of all output, 0..1; null: the box's firmware has none.
+  double? get master => switch (get('live/master')) {
+        final num v => (v / 65535).clamp(0.0, 1.0),
+        _ => null,
+      };
+
   static List<String> _split(String path) => path.split('/').where((s) => s.isNotEmpty).toList();
 }

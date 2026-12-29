@@ -157,6 +157,10 @@ class Protocol {
   // code its reply gets (not welcomed: "hello"; adding with a PIN set and
   // not unlocked: "pin"). [now]: the client was heard.
   std::string libAllowed(int client, JsonVariantConst cmd, uint32_t now);
+  // The same for a `show` command, which the box also runs without the lock
+  // (showCommand's [locked]), and its reply.
+  std::string showAllowed(int client, JsonVariantConst cmd, uint32_t now);
+  void showReply(int client, JsonVariantConst id, const std::string &err);
   // The reply to a `lib` command, and libChanged to every client when it changed something.
   void libReply(int client, JsonVariantConst id, const std::string &err, const LibReply &r);
   // The library changed (an add, POST /api/lib): every client is told

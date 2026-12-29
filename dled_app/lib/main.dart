@@ -25,7 +25,7 @@ import 'screens/playback_screen.dart';
 
 // Windows and Android start on THIS DEVICE (the box built into the app, a
 // show is made without a box) and go to the box used last when it answers
-// (box_session.dart). Windows: `dled_app.exe --box dled.local` connects
+// (box_session.dart). Windows: `wcue_led.exe --box dled.local` connects
 // to that box at once (a desktop shortcut per box; and for tests).
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();

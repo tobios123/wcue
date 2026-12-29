@@ -34,7 +34,16 @@ struct ShowFiles {
     if (!produce([&](const uint8_t *d, size_t n) { return s.append((const char *)d, n), true; })) return false;
     return write(name, s);
   }
+  // Room in memory for a copy of a show of [bytes]: it is written from the
+  // copy, without the lock; else straight from the state, with it.
+  virtual bool roomFor(size_t) { return true; }
 };
+
+// Runs its argument with the protocol's lock held. The box passes its own:
+// the flash takes seconds for a big show, and the frame needs that lock. The
+// default is for a caller that holds the lock already, or needs none.
+using StateLock = std::function<void(const std::function<void()> &)>;
+inline void lockedAlready(const std::function<void()> &f) { f(); }
 
 // A show name that is safe as a file name: letters, digits, space, - _ . ( ),
 // 1-32 characters.
@@ -43,11 +52,11 @@ bool validShowName(const std::string &name);
 // Handles a `show` command. `keep`: the current show into a show file when its
 // own isn't the same (show/dirty can't tell: it is false after a restart), under
 // a free name ("Friday kept"), so nothing is written over; the current show and
-// its name stay as they are. Before another show takes its place. `save_as` with
+// its name stay as they are (sent by the apps 2.1.5 and 2.1.6 before a synced show). `save_as` with
 // `free`: never over another show's file either ("Friday (2)"). Returns "" or an error code.
-std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst cmd);
+std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst cmd, const StateLock &locked = lockedAlready);
 
 // Puts the list of saved shows into box/shows (call at start and after changes).
-void publishShows(Protocol &p, ShowFiles &files);
+void publishShows(Protocol &p, ShowFiles &files, const StateLock &locked = lockedAlready);
 
 }  // namespace dled

@@ -164,6 +164,7 @@ bool artnetOn = true, simAudio = false;
 // Show files in a folder (OPTIONS > SHOW FILES).
 struct FolderShows : dled::ShowFiles {
   std::filesystem::path dir;
+  int slowMs = 0;  // --slow-files: a write takes this long, as on the S3's flash
   std::filesystem::path file(const std::string &n) { return dir / (n + ".json"); }
   std::vector<std::string> list() override {
     std::vector<std::string> out;
@@ -185,6 +186,7 @@ struct FolderShows : dled::ShowFiles {
     std::filesystem::create_directories(dir, e);
     std::ofstream f(file(n), std::ios::binary);
     f << data;
+    if (slowMs) Sleep(slowMs);
     return (bool)f;
   }
   bool remove(const std::string &n) override {
@@ -493,6 +495,7 @@ int main(int argc, char **argv) {
     if (!std::strcmp(argv[i], "--port")) port = std::atoi(argv[i + 1]);
     if (!std::strcmp(argv[i], "--show-file")) showFile = argv[i + 1];
     if (!std::strcmp(argv[i], "--shows")) shows.dir = argv[i + 1];
+    if (!std::strcmp(argv[i], "--slow-files")) shows.slowMs = std::atoi(argv[i + 1]);
     if (!std::strcmp(argv[i], "--lib")) libFiles.dir = argv[i + 1];
     if (!std::strcmp(argv[i], "--web")) webDir = argv[i + 1];
     if (!std::strcmp(argv[i], "--artnet")) artnetOn = std::atoi(argv[i + 1]) != 0;
@@ -567,6 +570,7 @@ int main(int argc, char **argv) {
     return hub->command(c, err) ? err : std::string();
   };
   loadShow();
+  engine->resume(engine->startLook({}), nowMs());  // PROPS > On at start (the PC box keeps no live state)
   libFeed.seen(proto->state(), "");
   dled::publishShows(*proto, shows);
   SOCKET udp = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);

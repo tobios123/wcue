@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_release.dart';
@@ -21,20 +24,58 @@ const _key = String.fromEnvironment('WCUE_RELEASE_KEY',
 const _pref = 'dled.appUpdate';
 
 AppUpdater? _it;
+AndroidUpdater? _android;
+
+Future<bool> _isOn() async {
+  try {
+    return (await SharedPreferences.getInstance()).getBool(_pref) ?? true;
+  } catch (_) {
+    return true;
+  }
+}
+
+Future<void> _startAndroid() async {
+  final u = _android = AndroidUpdater(
+    folder: Directory('${(await getApplicationSupportDirectory()).path}/update'),
+    version: appVersion,
+    url: _url,
+    key: _key,
+    install: (path) async =>
+        await const MethodChannel('dled/update').invokeMethod<String>('install', {'path': path}) ?? '',
+  );
+  appUpdate.value = AppUpdateState(await _isOn(), '');
+  await Future<void>.delayed(const Duration(seconds: 3));
+  if (appUpdate.value!.on) await u.look(_say);
+}
+
+void _say(String state, String version, [int percent = 0]) {
+  final now = appUpdate.value;
+  if (now != null && now.on) appUpdate.value = AppUpdateState(true, state, version, percent);
+}
+
+/// The button for a new version (Android): gets it, and has Android ask to
+/// install it. A slow download only turns the button into INSTALL: Android's
+/// page must not come up in the middle of a show, long after the tap.
+Future<void> tapAppUpdate() async {
+  final u = _android;
+  if (u == null) return;
+  final since = Stopwatch()..start();
+  if (!await u.fetch(_say)) return;
+  final there = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  if (there && since.elapsed < const Duration(seconds: 60)) await u.open(_say);
+}
 
 Future<void> startAppUpdate() async {
-  if (!Platform.isWindows || appVersion.isEmpty) return;
+  if (appVersion.isEmpty) return;
+  if (Platform.isAndroid) return _startAndroid();
+  if (!Platform.isWindows) return;
   final u = _it = AppUpdater(
     folder: Directory('${File(Platform.resolvedExecutable).parent.path}\\update'),
     version: appVersion,
     url: _url,
     key: _key,
   );
-  var on = true;
-  try {
-    on = (await SharedPreferences.getInstance()).getBool(_pref) ?? true;
-  } catch (_) {}
-  appUpdate.value = AppUpdateState(on, '');
+  appUpdate.value = AppUpdateState(await _isOn(), '');
   // the first screen is there: this version works, no way back needed
   await Future<void>.delayed(const Duration(seconds: 3));
   await u.proved();
@@ -42,29 +83,28 @@ Future<void> startAppUpdate() async {
 }
 
 Future<void> setAppUpdate(bool on) async {
-  final u = _it;
-  if (u == null) return;
+  final u = _it, a = _android;
+  if (u == null && a == null) return;
   appUpdate.value = AppUpdateState(on, '');
   try {
     await (await SharedPreferences.getInstance()).setBool(_pref, on);
   } catch (_) {}
   if (on) {
-    await _run(u);
+    if (u != null) await _run(u);
+    await a?.look(_say);
   } else {
-    await u.drop();
+    await u?.drop();
+    await a?.drop();
   }
 }
 
-Future<void> _run(AppUpdater u) => u.run((state, version) {
-      final now = appUpdate.value;
-      if (now != null && now.on) appUpdate.value = AppUpdateState(true, state, version);
-    }, () => appUpdate.value?.on ?? false);
+Future<void> _run(AppUpdater u) => u.run(_say, () => appUpdate.value?.on ?? false);
 
 /// The work itself, on a folder of its own (the tests give theirs).
-class AppUpdater {
+class AppUpdater extends _Files {
   final Directory folder; // <the app>\update
-  final String version, url, key;
-  AppUpdater({required this.folder, required this.version, required this.url, required this.key});
+  final String version, key;
+  AppUpdater({required this.folder, required this.version, required String url, required this.key}) : super(url);
 
   bool _busy = false;
 
@@ -79,6 +119,9 @@ class AppUpdater {
       for (final n in ['old', 'bad']) {
         if (await _d(n).exists()) await _d(n).delete(recursive: true);
       }
+      // what the app of 2.1.6 and before leaves behind: wcue_local.dll now
+      final left = File('${folder.parent.path}/dled_local.dll');
+      if (await left.exists()) await left.delete();
     } catch (e) {
       debugPrint('app update: $e'); // the old one's files still in use: the next start
     }
@@ -145,6 +188,112 @@ class AppUpdater {
       _busy = false;
     }
   }
+}
+
+/// The Android app's: looks, gets the release when asked, hands it on.
+class AndroidUpdater extends _Files {
+  final Directory folder; // in the app's own files: no other app gets at it
+  final String version, key;
+
+  /// Android's installer: "" when the user said no, else why it didn't. Once
+  /// it does install, this app ends.
+  final Future<String> Function(String path) install;
+  AndroidUpdater({required this.folder, required this.version, required String url, required this.key, required this.install})
+      : super(url);
+
+  AppRelease? _new;
+  bool _busy = false;
+
+  File _apk(AppRelease r) => File('${folder.path}/${r.version}.apk');
+
+  static Future<bool> _isRight(String path, String sha) => Isolate.run(() async {
+        final f = File(path);
+        return await f.exists() && '${await sha256.bind(f.openRead()).first}' == sha;
+      });
+
+  Future<void> look(void Function(String state, String version) say) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      say('checking', '');
+      final r = readAppRelease(await _get('$kAndroidProduct.release', kMaxAppRelease), key, product: kAndroidProduct);
+      final newer = newerVersion(r.version, version);
+      _new = newer ? r : null;
+      if (await folder.exists()) {
+        await for (final f in folder.list()) {
+          if (!newer || !f.path.endsWith('${r.version}.apk')) await f.delete(); // installed, or overtaken
+        }
+      }
+      if (!newer) return say('current', r.version);
+      say(await _isRight(_apk(r).path, r.sha256) ? 'install' : 'new', r.version);
+    } catch (e) {
+      debugPrint('app update: $e');
+      say('error', '');
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// Gets the release [look] found; true when it is here, whole and the signed one.
+  Future<bool> fetch(void Function(String state, String version, [int percent]) say) async {
+    final r = _new;
+    if (r == null || _busy) return false;
+    _busy = true;
+    final part = File('${folder.path}/download.part');
+    try {
+      if (!await _isRight(_apk(r).path, r.sha256)) {
+        say('loading', r.version);
+        await folder.create(recursive: true);
+        var told = 0;
+        await _getFile(r, part, (n) {
+          final p = n * 100 ~/ r.size;
+          if (p > told) say('loading', r.version, told = p);
+        });
+        await part.rename(_apk(r).path);
+      }
+      say('install', r.version);
+      return true;
+    } catch (e) {
+      debugPrint('app update: $e');
+      say('broken', r.version);
+      return false;
+    } finally {
+      try {
+        if (await part.exists()) await part.delete();
+      } catch (_) {}
+      _busy = false;
+    }
+  }
+
+  Future<void> open(void Function(String state, String version) say) async {
+    final r = _new;
+    if (r == null || _busy) return;
+    _busy = true;
+    try {
+      final why = await install(_apk(r).path);
+      if (why.isNotEmpty) debugPrint('app update: $why');
+      say(why.isEmpty ? 'install' : 'denied', r.version);
+    } catch (e) {
+      debugPrint('app update: $e');
+      say('denied', r.version);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> drop() async {
+    if (_busy) return;
+    _new = null;
+    try {
+      if (await folder.exists()) await folder.delete(recursive: true);
+    } catch (_) {}
+  }
+}
+
+/// The files of the latest release.
+class _Files {
+  final String url;
+  _Files(this.url);
 
   Future<T> _open<T>(String name, Future<T> Function(HttpClientResponse) use) async {
     final c = HttpClient()..connectionTimeout = const Duration(seconds: 20);
@@ -167,24 +316,25 @@ class AppUpdater {
         return b.takeBytes();
       });
 
-  Future<void> _getFile(AppRelease r, File to) => _open(r.file, (a) async {
+  Future<void> _getFile(AppRelease r, File to, [void Function(int bytes)? got]) => _open(r.file, (a) async {
         final out = await to.open(mode: FileMode.write);
         var n = 0;
-        late Digest got;
-        final hash = sha256.startChunkedConversion(ChunkedDigest((d) => got = d));
+        late Digest digest;
+        final hash = sha256.startChunkedConversion(ChunkedDigest((d) => digest = d));
         try {
           await for (final d in a.timeout(const Duration(seconds: 60))) {
             n += d.length;
             if (n > r.size) throw const FormatException('size');
             hash.add(d);
             await out.writeFrom(d);
+            got?.call(n);
           }
           await out.flush();
         } finally {
           await out.close();
         }
         hash.close();
-        if (n != r.size || '$got' != r.sha256) throw const FormatException('not the file that was signed');
+        if (n != r.size || '$digest' != r.sha256) throw const FormatException('not the file that was signed');
       });
 }
 
@@ -210,5 +360,5 @@ void unpackApp(String zip, String to) {
       ..createSync(recursive: true)
       ..writeAsBytesSync(f.content as List<int>, flush: true);
   }
-  if (!File([to, 'dled_app.exe'].join(Platform.pathSeparator)).existsSync()) throw const FormatException('zip: no app');
+  if (!File([to, 'wcue_led.exe'].join(Platform.pathSeparator)).existsSync()) throw const FormatException('zip: no app');
 }

@@ -151,7 +151,10 @@ class AppTopBar extends StatelessWidget {
 
   /// A tap on the dot here, instead of [topBarDotTap] (OPTIONS: its own tab).
   final VoidCallback? onDot;
-  const AppTopBar({super.key, required this.left, this.right = const [], required this.connected, this.onDot});
+
+  /// In the logo's place (a new version of the app); nothing else moves.
+  final Widget? notice;
+  const AppTopBar({super.key, required this.left, this.right = const [], required this.connected, this.onDot, this.notice});
 
   static const double height = 56;
 
@@ -186,7 +189,9 @@ class AppTopBar extends StatelessWidget {
                   onTap: onDot ?? topBarDotTap,
                 ),
                 // DLED's logo, like the light page
-                if (topBarLogoTap case final tap?)
+                if (notice != null)
+                  notice!
+                else if (topBarLogoTap case final tap?)
                   MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: GestureDetector(

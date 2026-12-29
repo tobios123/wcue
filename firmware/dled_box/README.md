@@ -160,7 +160,9 @@ Making one (GitHub builds, the owner's PC signs):
 The Windows app from a release updates itself the same way, with the box's key
 (`wcue-windows.release`; `dled_app/lib/proto/app_update.dart`): it gets a newer
 full release in the background and runs it from the next start on. OPTIONS >
-INTERFACE > App updates turns it off.
+INTERFACE > App updates turns it off. The Android app only looks
+(`wcue-android.release`): a button in the logo's place on PLAYBACK says there
+is a new version, a tap gets it, and Android asks before it installs it.
 
 The box takes only a signed release for its board, newer than what it runs
 (`lib/release`).

@@ -13,6 +13,7 @@ package `packages/dled_ui`. Plans: `DLED2_REQUIREMENTS.md`,
 | `lib/screens/playback_screen.dart` | PLAYBACK: pages of 64, GO / FLASH / RELEASE / BLACKOUT, faders and speed knobs |
 | `lib/proto/show_view.dart` | fixtures, pages, clashes, selection and attributes read from the state |
 | `lib/gdtf/gdtf.dart` | GDTF reader: a .gdtf file to the library entry (maker, model, modes, attributes) |
+| `lib/screens/help_screen.dart` | HELP (the ? on PLAYBACK): topics per page and a search that works without a box; the texts are `lib/help/help_text.dart`, the search `lib/help/help_search.dart`. A new button or setting needs a topic there: `test/help_test.dart` fails without one |
 | `lib/screens/patch_screen.dart` | PATCH: the 64 grid per page, PERSONALITY from the library (IMPORT GDTF), RENAME, ADDRESS, CLEAR, flags |
 | `lib/screens/edit_screen.dart` | EDIT: cues, FIXTURES / GROUPS, selection tools, RECORD / LOAD / CLEAR, cue timing, quick colours, attribute faders |
 | `lib/screens/colour_screen.dart` | COLOUR: PALETTES & COLOUR FX (wheel with C1 / C2 / C3, emitters, wheel slots with AUTO MATCH, the 73 palettes + own ones with spread and result, colour FX) and EFFECTS (WLED's 218 with their labels) |

@@ -54,6 +54,11 @@ class Engine {
   };
   Resume resumeState() const;
   void resume(const Resume &r, uint32_t now);
+  // PROPS > "On at start": what plays after a power-on instead of [last], when
+  // the show has such playbacks: only those, from their first cue, at full
+  // fader and normal speed, no blackout. The other faders stay as they were.
+  // [last] itself when the show has none. Flash / Solo never start by themselves.
+  Resume startLook(Resume last);
   // Counts what was changed by hand (GO, RELEASE, a fader, blackout, another
   // show), not the cues that follow by themselves: when to save resumeState.
   uint32_t liveEdits() const { return liveEdits_; }
@@ -171,6 +176,7 @@ class Engine {
     std::vector<Cue> cues;
     std::string go = "go", repeat = "loop";
     bool background = false, exclusive = false;
+    bool start = false;  // PROPS > On at start
     int group = 0;  // 1-10 (or higher): a colour group, one on at a time (0: none)
     float intensity = 1;
     float speed = 0;  // PROPS > Speed: -1..1 (x 1/4 .. x 4), on top of the knob

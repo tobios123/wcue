@@ -16,7 +16,7 @@ bool validShowName(const std::string &n) {
   return true;
 }
 
-void publishShows(Protocol &p, ShowFiles &files) {
+void publishShows(Protocol &p, ShowFiles &files, const StateLock &locked) {
   std::vector<std::string> names = files.list();
   std::sort(names.begin(), names.end());
   JsonDocument d;
@@ -26,15 +26,28 @@ void publishShows(Protocol &p, ShowFiles &files) {
   for (auto &n : names) sz[n] = files.size(n);
   JsonObject dt = d["showDates"].to<JsonObject>();  // saved, s since 1970 (UTC); 0: not known
   for (auto &n : names) dt[n] = files.saved(n);
-  p.change("box", d.as<JsonVariantConst>());
+  locked([&] { p.change("box", d.as<JsonVariantConst>()); });
 }
 
-std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst c) {
+std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst c, const StateLock &locked) {
   std::string what = c["do"] | "";
   std::string name = c["name"] | "";
-  StateStore &st = p.state();
+  StateStore &st = p.state();  // used only in locked(); [files] outside it
+  uint32_t saved = 0;          // st.edits() of what saveAs wrote
   auto saveAs = [&](const std::string &n) {
-    return files.writeStream(n, [&](const StateStore::ByteOut &out) { return st.writeShow(out, n); });
+    std::string data;
+    bool copied = false, ok = false;
+    locked([&] {
+      saved = st.edits();
+      size_t bytes = p.stateBytes();
+      if (files.roomFor(bytes)) {
+        data.reserve(bytes + 64);
+        copied = st.writeShow([&](const uint8_t *d, size_t len) { return data.append((const char *)d, len), true; }, n);
+      } else {
+        ok = files.writeStream(n, [&](const StateStore::ByteOut &out) { return st.writeShow(out, n); });
+      }
+    });
+    return copied ? files.write(n, data) : ok;
   };
   auto setName = [&](const std::string &n, bool dirty) {
     JsonDocument d;
@@ -42,20 +55,29 @@ std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst c) {
     d["dirty"] = dirty;
     p.change("show", d.as<JsonVariantConst>());
   };
+  // the show's file is [n] now; changed while it was written: still dirty
+  auto savedAs = [&](const std::string &n) { locked([&] { setName(n, st.edits() != saved); }); };
+  auto current = [&] {
+    std::string cur;
+    locked([&] { cur = st.get("show/name") | "Untitled"; });
+    return cur;
+  };
   if (what == "new") {
     JsonDocument empty;
     empty["name"] = name.empty() ? "Untitled" : name;
-    st.loadShow(empty.as<JsonVariantConst>());
-    st.markEdited();
-    p.resync();
+    locked([&] {
+      st.loadShow(empty.as<JsonVariantConst>());
+      st.markEdited();
+      p.resync();
+    });
     return "";
   }
   if (what == "save") {
-    std::string cur = st.get("show/name") | "Untitled";
+    std::string cur = current();
     if (!validShowName(cur)) return "value";
     if (!saveAs(cur)) return "full";
-    setName(cur, false);
-    publishShows(p, files);
+    savedAs(cur);
+    publishShows(p, files, locked);
     return "";
   }
   // the current show is what the file [n] has
@@ -63,13 +85,17 @@ std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst c) {
     std::string data;
     if (!files.read(n, data)) return false;
     size_t at = 0;
-    bool same = st.writeShow(
-        [&](const uint8_t *d, size_t len) {
-          if (data.size() - at < len || std::memcmp(data.data() + at, d, len)) return false;
-          at += len;
-          return true;
-        },
-        n);
+    bool same = false;
+    locked([&] {
+      saved = st.edits();
+      same = st.writeShow(
+          [&](const uint8_t *d, size_t len) {
+            if (data.size() - at < len || std::memcmp(data.data() + at, d, len)) return false;
+            at += len;
+            return true;
+          },
+          n);
+    });
     return same && at == data.size();
   };
   // Saves it as [n], or as "[n][tail]", "[n][tail] (2)" ... when that is another
@@ -85,10 +111,10 @@ std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst c) {
     }
   };
   if (what == "keep") {
-    std::string cur = st.get("show/name") | "Untitled";
+    std::string cur = current();
     if (!validShowName(cur)) cur = "Untitled";
     if (saveFree(cur, " kept").empty()) return "full";
-    publishShows(p, files);
+    publishShows(p, files, locked);
     return "";
   }
   if (!validShowName(name)) return "value";
@@ -96,8 +122,8 @@ std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst c) {
     if (c["free"] | false) name = saveFree(name, "");
     else if (!saveAs(name)) name = "";
     if (name.empty()) return "full";
-    setName(name, false);
-    publishShows(p, files);
+    savedAs(name);
+    publishShows(p, files, locked);
     return "";
   }
   if (what == "open") {
@@ -106,22 +132,26 @@ std::string showCommand(Protocol &p, ShowFiles &files, JsonVariantConst c) {
     JsonDocument d(dled::showAllocator());  // big: PSRAM where there is
     if (deserializeJson(d, data)) return "value";
     d["name"] = name;
-    st.loadShow(d.as<JsonVariantConst>());
-    st.markEdited();  // becomes the box's current show
-    p.resync();
+    locked([&] {
+      st.loadShow(d.as<JsonVariantConst>());
+      st.markEdited();  // becomes the box's current show
+      p.resync();
+    });
     return "";
   }
   if (what == "remove") {
     if (!files.remove(name)) return "path";
-    publishShows(p, files);
+    publishShows(p, files, locked);
     return "";
   }
   if (what == "rename") {
     std::string to = c["to"] | "";
     if (!validShowName(to)) return "value";
     if (!files.rename(name, to)) return "path";
-    if ((st.get("show/name") | "") == name) setName(to, st.get("show/dirty") | false);
-    publishShows(p, files);
+    locked([&] {
+      if ((st.get("show/name") | "") == name) setName(to, st.get("show/dirty") | false);
+    });
+    publishShows(p, files, locked);
     return "";
   }
   return "value";

@@ -6,7 +6,10 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 // --- one playback tile --------------------------------------------------------
 
@@ -323,6 +326,7 @@ class _TileLevelPainter extends CustomPainter {
 // --- the fader strip ----------------------------------------------------------
 
 class FaderStrip extends StatelessWidget {
+  final bool wheel; // the mouse wheel moves the fader / knob under the mouse (not in Classic)
   final double faderValue;
   final double knobValue;
   final bool flashing;
@@ -334,6 +338,7 @@ class FaderStrip extends StatelessWidget {
 
   const FaderStrip({
     super.key,
+    this.wheel = false,
     required this.faderValue,
     required this.knobValue,
     required this.flashing,
@@ -378,14 +383,91 @@ class FaderStrip extends StatelessWidget {
               ),
             ),
             SizedBox(height: box.maxHeight * 0.015),
-            RotaryKnob(value: knobValue, size: knob, onChanged: onKnobChanged),
-            Expanded(child: PlaybackFader(value: faderValue, onChanged: onFaderChanged)),
+            WheelValue(
+              value: knobValue,
+              detent: 0.5, // normal speed
+              onChanged: wheel ? onKnobChanged : null,
+              child: RotaryKnob(value: knobValue, size: knob, onChanged: onKnobChanged),
+            ),
+            Expanded(
+              child: WheelValue(
+                value: faderValue,
+                onChanged: wheel ? onFaderChanged : null,
+                child: PlaybackFader(value: faderValue, onChanged: onFaderChanged),
+              ),
+            ),
             FlashButton(onFlashStart: onFlashStart, onFlashEnd: onFlashEnd),
           ],
         );
       }),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// The mouse wheel on a fader or knob: up is more, down is less, [notch] per
+// click of the wheel and [fineNotch] with Shift. Not Ctrl: that zooms in a
+// browser, and moves the faders' row with a touchpad.
+// A touchpad in a browser comes as many small wheel moves: each counts for its
+// size. In the Windows app it comes as a drag, which the fader and knob take.
+// ---------------------------------------------------------------------------
+
+class WheelValue extends StatefulWidget {
+  static const notch = 0.05, fineNotch = 0.01;
+
+  final double value; // 0..1
+  final double? detent; // the wheel always stops here on its way past
+  final ValueChanged<double>? onChanged; // null: the wheel does nothing here
+  final Widget child;
+  const WheelValue({super.key, required this.value, this.detent, required this.onChanged, required this.child});
+
+  @override
+  State<WheelValue> createState() => _WheelValueState();
+}
+
+class _WheelValueState extends State<WheelValue> {
+  double? _pending; // moved to, but not built yet: more moves can come within one frame
+
+  @override
+  void didUpdateWidget(WheelValue old) {
+    super.didUpdateWidget(old);
+    _pending = null;
+  }
+
+  /// How many clicks of the wheel [e] is, up is positive.
+  double _notches(PointerScrollEvent e) {
+    // with Shift some systems turn the wheel sideways
+    final d = e.scrollDelta.dy != 0 || !HardwareKeyboard.instance.isShiftPressed ? e.scrollDelta.dy : e.scrollDelta.dx;
+    // a click is 100 screen pixels on Windows, however the screen is scaled
+    final scaled = kIsWeb || defaultTargetPlatform == TargetPlatform.windows;
+    final n = -d * (scaled ? MediaQuery.devicePixelRatioOf(context) : 1) / 100;
+    // a mouse that scrolls a bit more or less per click still makes whole steps
+    return e.kind == PointerDeviceKind.mouse && n.abs() >= 0.5 ? n.roundToDouble() : n;
+  }
+
+  void _scroll(PointerScrollEvent e) {
+    final from = _pending ?? widget.value;
+    final step = HardwareKeyboard.instance.isShiftPressed ? WheelValue.fineNotch : WheelValue.notch;
+    var to = (from + _notches(e) * step).clamp(0.0, 1.0);
+    final stop = widget.detent;
+    if (stop != null && (from - stop).abs() > 1e-6 && (from < stop) != (to < stop)) to = stop;
+    if (to == from) return;
+    _pending = to;
+    widget.onChanged?.call(to);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerSignal: widget.onChanged == null
+            ? null
+            : (e) {
+                // the resolver: nothing around it scrolls too, also at the end of the way
+                if (e is PointerScrollEvent) {
+                  GestureBinding.instance.pointerSignalResolver.register(e, (e) => _scroll(e as PointerScrollEvent));
+                }
+              },
+        child: widget.child,
+      );
 }
 
 // ---------------------------------------------------------------------------

@@ -54,7 +54,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
   String? _show; // the chosen show file
   List<SyncedPlace>? _synced; // SYNCED SHOWS; null: not read (no internet)
   SyncedShow? _syncedShow; // the chosen one of them
-  bool _loadingSynced = false;
+  String _working = ''; // a show file being opened or saved: "saving Friday"; no other one meanwhile
   int _univ = 1; // DMX OUTPUTS: the chosen universe (settings, channel view)
   String? _node; // BOX & NODES: the chosen node
   String _note = '';
@@ -143,6 +143,36 @@ class _OptionsScreenState extends State<OptionsScreen> {
   Future<void> _do(Future<BoxReply> f) async {
     final r = await f;
     if (mounted) setState(() => _note = r.ok ? '' : '${r.code}${r.field.isNotEmpty ? ': ${r.field}' : ''}');
+  }
+
+  // a show file command: a big show takes the box seconds, so LOADED NOW says
+  // what it is doing and the buttons wait
+  Future<void> _file(String doing, Map<String, dynamic> m) => _work(doing, () async {
+        final r = await c.command({'t': 'show', ...m});
+        return r.ok
+            ? ''
+            : r.noAnswer
+                ? 'The box did not answer: look at the list and LOADED NOW before trying again.'
+                : '${r.code}${r.field.isNotEmpty ? ': ${r.field}' : ''}';
+      });
+
+  Future<void> _work(String doing, Future<String> Function() f) async {
+    if (_working.isNotEmpty) return;
+    setState(() {
+      _working = doing;
+      _note = '';
+    });
+    var note = 'that did not work';
+    try {
+      note = await f();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _working = '';
+          _note = note;
+        });
+      }
+    }
   }
 
   Future<void> _setPin() async {
@@ -248,20 +278,11 @@ class _OptionsScreenState extends State<OptionsScreen> {
     if (mounted && l != null) setState(() => _synced = l);
   }
 
-  Future<void> _openSynced(SyncedShow s) async {
-    if (_loadingSynced) return;
-    setState(() {
-      _loadingSynced = true;
-      _note = '';
-    });
-    final why = await SyncedShows.instance.open(c, s);
-    if (mounted) {
-      setState(() {
-        _loadingSynced = false;
-        _note = why;
-      });
-    }
-  }
+  Future<void> _openSynced(SyncedShow s) => _work(
+      'opening ${s.name}',
+      () => SyncedShows.instance.open(c, s, step: () {
+            if (mounted) setState(() => _working = 'saving ${s.name}');
+          }));
 
   // a place's name above its shows; [group]: an event or a room in it
   Widget _placeRow(String name, {bool group = false}) => Container(
@@ -281,6 +302,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
     final dirty = c.state.get('show/dirty') == true;
     final has = _show != null && shows.contains(_show);
     final synced = _syncedShow;
+    final free = _working.isEmpty;
     final fixtures = c.state.obj('fixtures');
     final screens = fixtures.values.where((f) => f is Map && f['matrix'] != null).length;
     final cues = c.state.obj('playbacks').values.fold<int>(0, (n, p) => n + ((p is Map ? p['cues'] as List? : null)?.length ?? 0));
@@ -297,7 +319,11 @@ class _OptionsScreenState extends State<OptionsScreen> {
                   '${c.state.obj('playbacks').length} playbacks, $cues cues',
                   style: const TextStyle(color: AppColors.text, fontSize: 13)),
               const SizedBox(height: 6),
-              optNote(c.isLocal
+              if (!free)
+                Text('$_working ...',
+                    style: const TextStyle(color: AppColors.text, fontSize: 13, fontWeight: FontWeight.bold))
+              else
+                optNote(c.isLocal
                   ? 'THIS DEVICE: the app saves by itself 2 s after a change; SAVE AS makes a copy. '
                       'CONNECTION takes it to a box.'
                   : 'The box saves by itself 2 s after a change; SAVE AS makes a copy.'),
@@ -316,31 +342,33 @@ class _OptionsScreenState extends State<OptionsScreen> {
         hint: 'IMPORT takes a WCUE LED file or a Classic / LPU .show. BACKUP: ${c.isLocal ? 'this device' : 'the box'} with every show.',
         groups: [
           [
-            fnButton('NEW', () async {
+            fnButton('NEW', !free ? null : () async {
               final n = await _ask('NEW SHOW', 'Untitled');
-              if (n != null) _do(c.command({'t': 'show', 'do': 'new', 'name': n}));
+              if (n != null) _file('making $n', {'do': 'new', 'name': n});
             }),
             fnButton(
                 'OPEN',
-                synced != null
-                    ? (_loadingSynced ? null : () => _openSynced(synced))
-                    : has
-                        ? () => _do(c.command({'t': 'show', 'do': 'open', 'name': _show}))
-                        : null),
-            fnButton('SAVE', () => _do(c.command({'t': 'show', 'do': 'save'}))),
-            fnButton('SAVE AS', () async {
+                !free
+                    ? null
+                    : synced != null
+                        ? () => _openSynced(synced)
+                        : has
+                            ? () => _file('opening $_show', {'do': 'open', 'name': _show})
+                            : null),
+            fnButton('SAVE', free ? () => _file('saving $cur', {'do': 'save'}) : null),
+            fnButton('SAVE AS', !free ? null : () async {
               final n = await _ask('SAVE SHOW AS', cur);
-              if (n != null) _do(c.command({'t': 'show', 'do': 'save_as', 'name': n}));
+              if (n != null) _file('saving $n', {'do': 'save_as', 'name': n});
             }),
             fnButton(
                 'RENAME',
-                has
+                has && free
                     ? () async {
                         final n = await _ask('RENAME SHOW', _show!);
-                        if (n != null) _do(c.command({'t': 'show', 'do': 'rename', 'name': _show, 'to': n}));
+                        if (n != null) _file('renaming $_show', {'do': 'rename', 'name': _show, 'to': n});
                       }
                     : null),
-            fnButton('REMOVE', has ? () => _do(c.command({'t': 'show', 'do': 'remove', 'name': _show})) : null),
+            fnButton('REMOVE', has && free ? () => _file('removing $_show', {'do': 'remove', 'name': _show}) : null),
           ],
           [fnButton('EXPORT', _export), fnButton('IMPORT', _import)],
           [fnButton('BACKUP', _backup), fnButton('RESTORE', _restore)],
@@ -372,7 +400,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
                         _show = s;
                         _syncedShow = null;
                       }),
-                      onDoubleTap: () => _do(c.command({'t': 'show', 'do': 'open', 'name': s})),
+                      onDoubleTap: () => _file('opening $s', {'do': 'open', 'name': s}),
                     ),
                 ],
         );
@@ -387,7 +415,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
                 for (final s in list)
                   OptRow(
                     [
-                      OptCell('${s.name}${_loadingSynced && _syncedShow?.file == s.file ? '   (loading)' : ''}', 4),
+                      OptCell(s.name, 4),
                       OptCell(_date(s.date), 3),
                       OptCell(shows.contains(s.name) ? 'on $here' : _kb(s.size), 2),
                     ],
@@ -723,7 +751,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
                     ? _progress
                     : node != null && !nodeOnline
                         ? '${nodeName(_node!)} is offline: it keeps playing its last look on its own clock and picks up again when it is back. The dot by the logo is orange while a node is offline.'
-                        : 'IP settings take effect after a RESTART. UPDATE: a firmware.bin. WEB APP: the dled_web.zip that tools/build_www.py makes.',
+                        : 'IP settings take effect after a RESTART. UPDATE: a firmware.bin. WEB APP: the zip that tools/build_www.py makes.',
                 style: TextStyle(color: _progress.isNotEmpty ? const Color(0xFFFFD740) : AppColors.header, fontSize: 12)),
           ),
         ]),
@@ -846,7 +874,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
     try {
       final zip = ZipDecoder().decodeBytes(bytes);
       final files = [for (final e in zip.files) if (e.isFile) e];
-      if (!files.any((e) => e.name == 'index.html')) throw const FormatException('no index.html: not a dled_web.zip');
+      if (!files.any((e) => e.name == 'index.html')) throw const FormatException('no index.html: not a web app zip');
       await http.post(_api('/api/www?clear=1'), headers: _pinHeader);
       var n = 0;
       for (final e in files) {
@@ -1044,7 +1072,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
     try {
       final (code, body) = await c.api('GET', '/api/backup');
       if (code != 200) throw Exception('$code');
-      await FilePicker.platform.saveFile(fileName: 'dled_backup.json', bytes: Uint8List.fromList(utf8.encode(body)));
+      await FilePicker.platform.saveFile(fileName: 'wcue_backup.json', bytes: Uint8List.fromList(utf8.encode(body)));
       setState(() => _note = '');
     } catch (e) {
       setState(() => _note = 'backup: $e');
@@ -1234,7 +1262,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
               current: 'dev',
               onPick: (v) {
                 if (v != 'user') return;
-                setEndUserMode(true);
+                endUserMode.value = true;
                 c.lock();
                 Navigator.of(context).popUntil((r) => r.isFirst);
               },
@@ -1242,6 +1270,17 @@ class _OptionsScreenState extends State<OptionsScreen> {
             optNote(c.state.get('box/pinSet') == true
                 ? 'END USER: PLAYBACK with only the buttons to play. Hold OPTIONS there, then the PIN, to come back.'
                 : 'END USER: PLAYBACK with only the buttons to play. Hold OPTIONS there to come back; no PIN is set, so anyone can.'),
+          ]),
+          optSetting('Start in', [
+            ValueListenableBuilder(
+              valueListenable: startInEndUser,
+              builder: (_, user, _) => OptSegments(
+                options: const [('dev', 'DEVELOPER'), ('user', 'END USER')],
+                current: user ? 'user' : 'dev',
+                onPick: (v) => setStartInEndUser(v == 'user'),
+              ),
+            ),
+            optNote('the mode on this device each time the app is opened, whatever it was left in'),
           ]),
           if (!c.isLocal) // the box's, not this device's; here because END USER needs it
             optSetting('PIN', [
@@ -1260,6 +1299,7 @@ class _OptionsScreenState extends State<OptionsScreen> {
                       current: u.on ? 'stable' : 'off',
                       onPick: (v) => setAppUpdate(v == 'stable'),
                     ),
+                    if (u.button case final b?) AppButton(b, width: 170, height: 40, onTap: tapAppUpdate),
                     optNote(appUpdateNote(u, appVersion)),
                   ]),
           ),
@@ -1277,6 +1317,10 @@ String appUpdateNote(AppUpdateState u, String version) =>
       'current' => ', the newest',
       'refused' => '; ${u.version} did not start here and is left out',
       'folder' => '; ${u.version} is out, but the app can\'t write in its own folder',
+      'new' => '; ${u.version} is out',
+      'install' => '; ${u.version} is here, Android asks before it installs',
+      'broken' => '; ${u.version} is out, but the download failed',
+      'denied' => '; Android did not install ${u.version}',
       'error' => '; no new one found: no internet, or the download failed',
       _ => '',
     }}';

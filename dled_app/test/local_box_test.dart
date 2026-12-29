@@ -1,8 +1,8 @@
 // The box built into the app (local_box.dart) through the real library:
-// DLED_LOCAL_LIB names the dled_local.dll / .so just built (native/), else
+// DLED_LOCAL_LIB names the wcue_local.dll / .so just built (native/), else
 // the test is skipped.
 //
-//   $env:DLED_LOCAL_LIB = "build\windows\x64\runner\Release\dled_local.dll"; flutter test test/local_box_test.dart
+//   $env:DLED_LOCAL_LIB = "build\windows\x64\runner\Release\wcue_local.dll"; flutter test test/local_box_test.dart
 
 import 'dart:convert';
 import 'dart:io';

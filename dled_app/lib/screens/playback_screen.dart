@@ -1,12 +1,13 @@
 // PLAYBACK (DLED2_UX_FLOW.md 2.6, mockup 1.2): Classic's page, on the DLED
 // protocol. Tiles and fader strips are the shared ones (dled_ui); pages of
-// 64 playbacks with the PAGE strip, BLACKOUT, GO / FLASH / RELEASE.
+// 64 playbacks with the PAGE strip, BLACKOUT, the master, GO / FLASH / RELEASE.
 // EDIT / RENAME / SWAP / PROPS are armed, then a tile: EDIT opens EDIT,
 // RENAME names it, SWAP swaps two, PROPS opens its properties (Classic's
 // plus SOUND). PATCH and OPTIONS open their pages. END USER (OPTIONS >
 // INTERFACE): the same page, with the buttons off that end users don't need.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dled_ui/app_button.dart';
 import 'package:dled_ui/app_theme.dart';
@@ -16,11 +17,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../proto/app_update.dart';
 import '../proto/box_client.dart';
 import '../proto/button_look.dart';
 import '../proto/end_user_mode.dart';
 import '../proto/knob_curve.dart';
 import 'edit_screen.dart';
+import 'help_screen.dart';
 import 'page_buttons.dart';
 import 'options_screen.dart';
 import 'patch_screen.dart';
@@ -38,7 +41,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   int _row = 0; // the row of 8 the faders follow
   // The faders' row moves only on purpose, as Classic: a 3-finger swipe
   // (touch), the mouse wheel, or Ctrl + two-finger slide on a touchpad; a tap
-  // on a tile does not move it.
+  // on a tile does not move it. The wheel does that over the tiles; over a
+  // fader or knob it moves that one ([WheelValue]).
   int _pointers = 0;
   double _dragY = 0, _panRows = 0;
   int _dragRow = 0;
@@ -71,6 +75,19 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
     });
   }
 
+  // the master as this app moves it, as [_fader]
+  double? _master;
+  Timer? _masterMine;
+
+  void _setMaster(double v) {
+    setState(() => _master = v);
+    _masterMine?.cancel();
+    _masterMine = Timer(_follow, () {
+      if (mounted) setState(() => _master = null);
+    });
+    c.master(v);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -90,12 +107,13 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   /// PATCH and OPTIONS ask for it once the box is back.
   Future<void> _unlock() async {
     if (c.connected && !await _pinOk()) return;
-    await setEndUserMode(false);
+    endUserMode.value = false;
   }
 
   @override
   void dispose() {
     endUserMode.removeListener(_onMode);
+    _masterMine?.cancel();
     for (final t in _mine.values) {
       t.cancel();
     }
@@ -256,7 +274,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([c, fullColourTiles, endUserMode]),
+        listenable: Listenable.merge([c, fullColourTiles, endUserMode, appUpdate]),
         builder: (context, _) {
           final locked = c.state.locked, user = endUserMode.value;
           return Scaffold(
@@ -265,6 +283,10 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
               child: Column(children: [
                 AppTopBar(
                   connected: c.connected,
+                  // Android: a new version of the app (not for the bar's staff)
+                  notice: user || appUpdate.value?.button == null
+                      ? null
+                      : AppButton(appUpdate.value!.button!, width: 126, outline: const Color(0xFF6FD46F), onTap: tapAppUpdate),
                   left: [
                     AppButton('PATCH', onTap: user ? null : () => _guarded(() => PatchScreen(client: c))),
                     GestureDetector(
@@ -372,11 +394,15 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
                   page: _page,
                   pages: _pages,
                   blackout: c.state.blackout,
+                  // a box from before the master: no icon
+                  master: c.state.master == null ? null : _master ?? c.state.master,
+                  onMaster: _setMaster,
                   mic: c.state.get('live/mic') == true,
                   user: user,
                   onPage: (p) => setState(() => _page = p),
                   onBlackout: () => c.send({'t': 'blackout', 'on': !c.state.blackout}),
                   onMic: user ? null : () => _guarded(() => OptionsScreen(client: c, tab: 'audio')),
+                  onHelp: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HelpScreen(client: c))),
                 ),
                 _faders(context),
               ]),
@@ -397,6 +423,7 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
             final pb = _pb(_row * 8 + k);
             final live = c.state.obj('live/playbacks/$pb');
             return FaderStrip(
+              wheel: !c.state.locked,
               // the box's level when this app isn't moving the fader (an untouched fader is full)
               faderValue: _fader[pb] ?? (c.live[pb] != null ? c.live[pb]!.level / 65535 : 1),
               // the box's knob when this app isn't turning it (so a touch doesn't jump)
@@ -422,7 +449,8 @@ class _PlaybackScreenState extends State<PlaybackScreen> {
   }
 }
 
-/// PAGE 1 2 3 + between the grid and the faders, the MIC dot and BLACKOUT
+/// PAGE 1 2 3 + between the grid and the faders, the MIC dot, BLACKOUT and the
+/// master. A narrow phone shrinks the PAGE buttons, not the rest
 /// (mockup 1.2; the top bar stays exactly Classic's).
 class _PageStrip extends StatelessWidget {
   final int page, pages;
@@ -430,7 +458,10 @@ class _PageStrip extends StatelessWidget {
   final bool user; // END USER: + is off
   final ValueChanged<int> onPage;
   final VoidCallback onBlackout;
+  final double? master; // 0..1; null: the box has none
+  final ValueChanged<double> onMaster;
   final VoidCallback? onMic; // the MIC dot: OPTIONS > AUDIO
+  final VoidCallback onHelp; // the ?: HELP, in END USER too
   const _PageStrip(
       {required this.page,
       required this.pages,
@@ -439,7 +470,10 @@ class _PageStrip extends StatelessWidget {
       this.user = false,
       required this.onPage,
       required this.onBlackout,
-      this.onMic});
+      required this.master,
+      required this.onMaster,
+      this.onMic,
+      required this.onHelp});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -447,12 +481,31 @@ class _PageStrip extends StatelessWidget {
         color: const Color(0xFF212123),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Row(children: [
-          const Padding(
-            padding: EdgeInsets.only(left: 6, right: 8),
-            child: Text('PAGE', style: TextStyle(color: AppColors.header, fontSize: 13)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Padding(
+                  padding: EdgeInsets.only(left: 6, right: 8),
+                  child: Text('PAGE', style: TextStyle(color: AppColors.header, fontSize: 13)),
+                ),
+                PageButtons(pages: pages, page: page, onPage: onPage, plus: !user),
+              ]),
+            ),
           ),
-          PageButtons(pages: pages, page: page, onPage: onPage, plus: !user),
-          const Spacer(),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onHelp,
+              child: const SizedBox(
+                width: 40, // a target a finger finds
+                height: 38,
+                child: Icon(Icons.help_outline, color: AppColors.header, size: 20, semanticLabel: 'HELP'),
+              ),
+            ),
+          ),
           // the box hears sound; a tap: OPTIONS > AUDIO
           MouseRegion(
             cursor: onMic == null ? MouseCursor.defer : SystemMouseCursors.click,
@@ -475,8 +528,91 @@ class _PageStrip extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           AppButtonGroup(children: [AppButton('BLACKOUT', width: 96, lit: blackout, onTap: onBlackout)]),
+          if (master != null) MasterIcon(value: master!, onChanged: onMaster),
         ]),
       );
+}
+
+/// The master: a ring with its level in it, 0-100. The mouse wheel over it or
+/// a drag up / down moves it, a double tap is 100. Below 100 it is orange, so
+/// nobody has to wonder why the light is dim.
+class MasterIcon extends StatefulWidget {
+  final double value; // 0..1
+  final ValueChanged<double> onChanged;
+  const MasterIcon({super.key, required this.value, required this.onChanged});
+
+  @override
+  State<MasterIcon> createState() => _MasterIconState();
+}
+
+class _MasterIconState extends State<MasterIcon> {
+  static const travel = 150.0; // pixels of finger travel from 0 to 100, as the knob's
+  double _v = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.value;
+    // 0 and 100 only when it is exactly that
+    final percent = v <= 0 ? 0 : v >= 1 ? 100 : (v * 100).round().clamp(1, 99);
+    final full = percent == 100;
+    return Semantics(
+      label: 'Master $percent %',
+      excludeSemantics: true,
+      child: WheelValue(
+        value: v,
+        onChanged: widget.onChanged,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.resizeUpDown,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            dragStartBehavior: DragStartBehavior.down,
+            onVerticalDragStart: (_) => _v = widget.value,
+            onVerticalDragUpdate: (d) {
+              _v = (_v - d.delta.dy / travel).clamp(0.0, 1.0);
+              widget.onChanged(_v);
+            },
+            onDoubleTap: () => widget.onChanged(1),
+            child: SizedBox(
+              width: 44, // a target a finger finds, as high as the strip
+              height: 38,
+              child: CustomPaint(
+                painter: _MasterPainter(v, full),
+                child: Center(
+                  child: Text('$percent',
+                      textScaler: TextScaler.noScaling, // it has to fit in the ring
+                      style: TextStyle(
+                          color: full ? AppColors.text : Colors.black,
+                          fontSize: full ? 11 : 13,
+                          fontWeight: full ? FontWeight.normal : FontWeight.bold)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MasterPainter extends CustomPainter {
+  final double value;
+  final bool full;
+  const _MasterPainter(this.value, this.full);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const orange = Color(0xFFFFA030);
+    final ring = Rect.fromCircle(center: size.center(Offset.zero), radius: 15.5);
+    canvas.drawCircle(ring.center, 12, Paint()..color = full ? const Color(0xFF1C1C1C) : orange);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+    canvas.drawCircle(ring.center, 15.5, line..color = const Color(0xFF454547));
+    canvas.drawArc(ring, -math.pi / 2, 2 * math.pi * value, false, line..color = full ? const Color(0xFFB4B4B4) : orange);
+  }
+
+  @override
+  bool shouldRepaint(_MasterPainter old) => old.value != value || old.full != full;
 }
 
 /// Which playbacks turn each other off, in PROPS: none, the exclusive ones of
@@ -526,7 +662,7 @@ class _PropsDialog extends StatefulWidget {
 class _PropsDialogState extends State<_PropsDialog> {
   late final Map<String, dynamic> p = widget.client.state.obj('playbacks/${widget.pb}');
   late String go = '${p['go'] ?? 'go'}', repeat = '${p['repeat'] ?? 'loop'}';
-  late bool background = p['background'] == true;
+  late bool background = p['background'] == true, start = p['start'] == true;
   late int group = switch ((p['group'] as num?)?.toInt() ?? 0) {
     > 0 && final g => g,
     _ => p['exclusive'] == true ? _GroupPicker.row : 0,
@@ -535,12 +671,16 @@ class _PropsDialogState extends State<_PropsDialog> {
   late double speed = ((p['speed'] as num?) ?? 0) / 32767;
   late final Map<String, dynamic> sound = Map.of(((p['sound'] as Map?) ?? const {}).cast<String, dynamic>());
 
+  // only on while held: never on by itself at the start
+  bool get _held => go == 'flash' || go == 'solo';
+
   void _save() {
     Navigator.pop(context);
     widget.client.set('playbacks/${widget.pb}', {
       'go': go,
       'repeat': repeat,
       'background': background,
+      'start': start && !_held,
       // a box from before the groups keeps at least the row
       'exclusive': group != 0,
       'group': group > 0 ? group : 0,
@@ -576,7 +716,18 @@ class _PropsDialogState extends State<_PropsDialog> {
           _seg('Repeat', const ['loop', 'bounce', 'random', 'off'], repeat, (v) => repeat = v),
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: dialogRow('Background', DialogCheckbox(value: background, onChanged: (v) => setState(() => background = v))),
+            child: Row(children: [
+              Expanded(
+                child: dialogRow('Background', DialogCheckbox(value: background, onChanged: (v) => setState(() => background = v))),
+              ),
+              if (!_held)
+                Expanded(
+                  child: dialogRow(
+                      'On at start',
+                      DialogCheckbox(
+                          key: const ValueKey('onAtStart'), value: start, onChanged: (v) => setState(() => start = v))),
+                ),
+            ]),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

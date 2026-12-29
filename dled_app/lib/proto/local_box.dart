@@ -1,6 +1,6 @@
 // local_box.dart -- the DLED Box built into the app ("THIS DEVICE"): the
 // box's own protocol and show engine (firmware/dled_box/src/local, built as
-// dled_local.dll / libdled_local.so by native/CMakeLists.txt), reached
+// wcue_local.dll / libdled_local.so by native/CMakeLists.txt), reached
 // through dart:ffi instead of a WebSocket. A show is made in the app
 // without a box, the same way as on one; no light output. Not on the web
 // (the web app always comes from a box).

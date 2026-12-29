@@ -362,6 +362,67 @@ static void test_blackout_and_flash() {
 }
 
 
+// The master dims every intensity: a dimmer channel, or the colours of a
+// fixture without one; colour, position and colour wheel stay. BLACKOUT goes
+// over it, and comes back to it.
+static void test_master() {
+  send("{\"t\":\"set\",\"path\":\"playbacks/1\",\"v\":{\"cues\":[{\"n\":1,\"values\":{"
+       "\"1\":{\"Dimmer\":65535,\"ColorAdd_R\":65535,\"ColorAdd_W\":32768},"
+       "\"2\":{\"Dimmer\":65535,\"ColorAdd_R\":65535,\"ColorAdd_G\":32768},"
+       "\"3\":{\"Dimmer\":32768,\"Pan\":40000,\"Tilt\":20000,\"Color1\":2560}}}]}}");
+  TEST_ASSERT_EQUAL(65535, proto->state().get("live/master").as<int>());
+  send("{\"t\":\"pb\",\"pb\":1,\"do\":\"go\"}", 0);
+  frame(10);
+  uint8_t full[2][20];
+  for (int u = 0; u < 2; u++) memcpy(full[u], dmx[u], 20);
+  TEST_ASSERT_EQUAL(255, full[0][0]);
+  TEST_ASSERT_EQUAL(255, full[0][10]);
+  TEST_ASSERT_EQUAL(128, full[1][5]);
+
+  send("{\"t\":\"master\",\"v\":32768}");
+  frame(20);
+  TEST_ASSERT_INT_WITHIN(1, 128, dmx[0][0]);  // the par's dimmer
+  for (int c = 1; c < 5; c++) TEST_ASSERT_EQUAL(full[0][c], dmx[0][c]);  // its colour stays
+  TEST_ASSERT_INT_WITHIN(1, 128, dmx[0][10]);  // the bar has no dimmer: its colours dim, evenly
+  TEST_ASSERT_INT_WITHIN(1, 64, dmx[0][11]);
+  TEST_ASSERT_EQUAL(0, dmx[0][12]);
+  for (int c = 0; c < 5; c++) TEST_ASSERT_EQUAL(full[1][c], dmx[1][c]);  // pan, tilt, colour wheel stay
+  TEST_ASSERT_INT_WITHIN(1, 64, dmx[1][5]);
+
+  send("{\"t\":\"blackout\",\"on\":true}");
+  frame(30);
+  TEST_ASSERT_EQUAL(0, dmx[0][0]);
+  TEST_ASSERT_EQUAL(0, dmx[0][10]);
+  TEST_ASSERT_EQUAL(full[0][1], dmx[0][1]);
+  send("{\"t\":\"blackout\",\"on\":false}");
+  frame(40);
+  TEST_ASSERT_INT_WITHIN(1, 128, dmx[0][0]);  // back to the master's level
+
+  send("{\"t\":\"master\",\"v\":0}");
+  frame(50);
+  TEST_ASSERT_EQUAL(0, dmx[0][0]);
+  TEST_ASSERT_EQUAL(0, dmx[0][10]);
+  send("{\"t\":\"master\"}");  // no level: refused, nothing changes
+  send("{\"t\":\"master\",\"v\":\"x\"}");
+  TEST_ASSERT_EQUAL(0, proto->state().get("live/master").as<int>());
+  send("{\"t\":\"master\",\"v\":99999}");  // held to the ends
+  frame(60);
+  for (int u = 0; u < 2; u++) TEST_ASSERT_EQUAL_UINT8_ARRAY(full[u], dmx[u], 20);
+}
+
+// After a restart the master is full again: the lights that come on by
+// themselves are to be seen.
+static void test_master_full_after_restart() {
+  uint32_t edits = engine->liveEdits();
+  send("{\"t\":\"master\",\"v\":20000}");
+  TEST_ASSERT_EQUAL(edits, engine->liveEdits());  // nothing to save
+  Engine::Resume r = engine->resumeState();
+  tearDown();
+  setUp();
+  engine->resume(r, 0);
+  TEST_ASSERT_EQUAL(65535, proto->state().get("live/master").as<int>());
+}
+
 // R82: what plays and the faders survive a restart; cues that follow by
 // themselves are not changes by hand (no save each step)
 static void test_resume_after_restart() {
@@ -407,6 +468,35 @@ static void test_resume_after_restart() {
   TEST_ASSERT_EQUAL(dim3, dmx[1][5]);
   TEST_ASSERT_EQUAL(2, proto->state().get("live/playbacks/2/cue").as<int>());
   TEST_ASSERT_TRUE(proto->state().get("live/playbacks/3/running").as<bool>());
+}
+
+// PROPS > On at start: after a power-on only those play, at full fader; the
+// rest of what was kept stays; a show without them goes on as it was
+static void test_start_look() {
+  send("{\"t\":\"set\",\"path\":\"playbacks/1\",\"v\":{\"cues\":[{\"n\":1,\"values\":{\"1\":{\"Dimmer\":65535}}}]}}");
+  send("{\"t\":\"set\",\"path\":\"playbacks/2\",\"v\":{\"cues\":[{\"n\":1,\"values\":{\"3\":{\"Dimmer\":32768}}},"
+       "{\"n\":2,\"values\":{\"3\":{\"Dimmer\":65535}}}]}}");
+  send("{\"t\":\"set\",\"path\":\"playbacks/3\",\"v\":{\"go\":\"flash\",\"start\":true,\"cues\":[{\"n\":1,\"values\":{\"1\":{\"Dimmer\":65535}}}]}}");
+  Engine::Resume last;
+  last.cues = {{1, 1}, {2, 2}};
+  last.faders = {{1, 1000}, {2, 0}};
+  last.knobs = {{2, 0}};
+  last.blackout = true;
+  Engine::Resume r = engine->startLook(last);  // none (Flash doesn't count)
+  TEST_ASSERT_EQUAL(2, (int)r.cues.size());
+  TEST_ASSERT_TRUE(r.blackout);
+
+  send("{\"t\":\"set\",\"path\":\"playbacks/2\",\"v\":{\"start\":true}}");
+  r = engine->startLook(last);
+  TEST_ASSERT_EQUAL(1, (int)r.cues.size());
+  TEST_ASSERT_EQUAL(2, r.cues[0].first);
+  TEST_ASSERT_EQUAL(1, r.cues[0].second);
+  TEST_ASSERT_FALSE(r.blackout);
+  TEST_ASSERT_EQUAL(1000, r.faders[1]);
+  engine->resume(r, 0);
+  frame(100);
+  TEST_ASSERT_EQUAL(0, dmx[0][0]);
+  TEST_ASSERT_INT_WITHIN(1, 128, dmx[1][5]);
 }
 
 // R14: colour fades slower than intensity
@@ -514,7 +604,10 @@ int main(int, char **) {
   RUN_TEST(test_lamp_never_fades);
   RUN_TEST(test_colour_page_rules);
   RUN_TEST(test_blackout_and_flash);
+  RUN_TEST(test_master);
+  RUN_TEST(test_master_full_after_restart);
   RUN_TEST(test_resume_after_restart);
+  RUN_TEST(test_start_look);
   RUN_TEST(test_fade_per_group);
   RUN_TEST(test_sound_triggers);
   RUN_TEST(test_calibration);

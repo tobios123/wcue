@@ -39,3 +39,11 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# dled_app.exe, the program's name until 2.1.6: starts wcue_led.exe.
+# An app of 2.1.6 or before only takes an update that has it, and shortcuts
+# point at it. It can go once nobody has such an app; a folder that updates
+# itself keeps the one it has.
+add_executable(old_name WIN32 "old_name.cpp" "old_name.rc")
+apply_standard_settings(old_name)
+set_target_properties(old_name PROPERTIES OUTPUT_NAME "dled_app")

@@ -115,10 +115,11 @@ class SyncedShows {
     }
   }
 
-  /// Puts [s] on the box as its show. What is open there is kept first when
-  /// its show file isn't the same, and no show file is ever written over. Returns "" or
-  /// why it didn't go.
-  Future<String> open(BoxClient c, SyncedShow s) async {
+  /// Puts [s] on the box as its show, in place of the one that is open there
+  /// (changes not saved are gone, as with OPEN of a show file); no show file
+  /// is written over. [step] hears when it is loaded and is being saved.
+  /// Returns "" or why it didn't go.
+  Future<String> open(BoxClient c, SyncedShow s, {void Function()? step}) async {
     final Map<String, dynamic> show;
     try {
       final raw = await _get(s.file, const Duration(seconds: 30));
@@ -129,19 +130,11 @@ class SyncedShows {
     } catch (_) {
       return '${s.name} needs internet to load. Nothing has changed.';
     }
-    final names = {for (final n in c.state.list('box/shows')) '$n'};
-    final cur = '${c.state.get('show/name') ?? 'Untitled'}';
-    final keep = freeShowName(_okName.hasMatch(cur) ? cur : 'Untitled', names, ' kept');
-    // the box looks itself whether there is something to keep; one from
-    // before 2.1.5 doesn't know `keep`: always a copy then
-    var r = await c.command({'t': 'show', 'do': 'keep'});
-    final old = !r.ok && r.code == 'value';
-    if (old) {
-      r = await c.command({'t': 'show', 'do': 'save_as', 'name': keep});
-    }
-    if (!r.ok) return '"$cur" could not be kept first (${r.code}). Nothing has changed.';
-    names.add(keep);
-    final name = old ? freeShowName(s.name, names) : s.name;
+    // `free` below: the box itself takes another name when a different show
+    // has this one; a box from before 2.1.5 would write over it
+    final name = c.isLocal || _knowsFree('${c.state.get('box/fw') ?? ''}')
+        ? s.name
+        : freeShowName(s.name, {for (final n in c.state.list('box/shows')) '$n'});
     final int code;
     try {
       (code, _) = await c.api('PUT', '/api/show', body: jsonEncode({...show, 'name': name}));
@@ -150,21 +143,30 @@ class SyncedShows {
     }
     if (code == 403) return 'The box has a PIN: unlock it first.';
     if (code != 200) return 'The box did not take ${s.name} ($code).';
+    step?.call();
     // a file on the box too: from now on it opens without internet
-    r = await c.command({'t': 'show', 'do': 'save_as', 'name': name, 'free': true});
-    return r.ok ? '' : '${s.name} is loaded, but could not be saved as a show file on the box (${r.code}).';
+    final r = await c.command({'t': 'show', 'do': 'save_as', 'name': name, 'free': true});
+    if (r.ok) return '';
+    return r.noAnswer
+        ? '${s.name} is loaded. The box did not answer whether it is saved too: look at the list.'
+        : '${s.name} is loaded, but could not be saved as a show file on the box (${r.code}).';
   }
 }
 
-/// [name] when no show has it, else with [tail] and a number, at most 32
-/// characters: "Friday", "Friday (2)" or "Friday kept", "Friday kept (2)".
-String freeShowName(String name, Set<String> taken, [String tail = '']) {
-  if (!taken.contains(name)) return name;
-  for (var i = 1; ; i++) {
-    final end = i == 1 ? tail : '$tail ($i)';
-    if (end.isEmpty) continue;
-    final room = 32 - end.length;
-    final n = '${name.length > room ? name.substring(0, room).trimRight() : name}$end';
-    if (!taken.contains(n)) return n;
+bool _knowsFree(String fw) {
+  final m = RegExp(r'^(\d+)\.(\d+)\.(\d+)').firstMatch(fw);
+  if (m == null) return false;
+  final v = [for (var i = 1; i <= 3; i++) int.parse(m[i]!)];
+  return v[0] * 1000000 + v[1] * 1000 + v[2] >= 2001005;
+}
+
+/// [name] when no show has it, else with a number, at most 32 characters:
+/// "Friday", "Friday (2)".
+String freeShowName(String name, Set<String> taken) {
+  var out = name;
+  for (var i = 2; taken.contains(out); i++) {
+    final end = ' ($i)', room = 32 - end.length;
+    out = '${name.length > room ? name.substring(0, room).trimRight() : name}$end';
   }
+  return out;
 }
